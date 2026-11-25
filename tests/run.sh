@@ -1371,6 +1371,15 @@ eq "…and nothing added" "$("$CD" sessions | jq length)" 1
 "$CD" sessions on >/dev/null
 GAMING_DECK_SESSION_MIN=60 SteamAppId=100 "$CD" run "$T/fake/sgame" >/dev/null 2>&1
 eq "short runs (< 1 min) aren't kept" "$("$CD" sessions | jq length)" 1
+SDB="$HOME/.local/share/gaming-deck/gaming/sessions.json"
+printf '%s\n,\n 38,\n 39\n]\n' "$(cat "$SDB")" > "$SDB"
+eq "a damaged sessions db (trailing junk) still lists its sessions" "$("$CD" sessions | jq length)" 1
+SteamAppId=100 "$CD" run "$T/fake/sgame" >/dev/null 2>&1
+eq "…a new session is added on top of them" "$("$CD" sessions | jq length)" 2
+yes "…and the db is whole JSON again" "jq -e 'length == 2' '$SDB' >/dev/null"
+SteamAppId=100 "$CD" run "$T/fake/sgame" >/dev/null 2>&1 & SteamAppId=100 "$CD" run "$T/fake/sgame" >/dev/null 2>&1; wait
+eq "two games ending together both get saved" "$(jq length "$SDB")" 4
+yes "…leaving no temp files behind" "[[ -z \"\$(ls '$SDB'.?????? 2>/dev/null)\" ]]"
 unset GAMING_DECK_SESSION_MIN GAMING_DECK_SESSION_EVERY GAMING_DECK_GPU_VENDOR GAMING_DECK_STEAM_ROOT GAMING_DECK_STEAM_RUNNING
 section "While playing: quiet notifications + lighter Hyprland"
 HY="$T/hypr"; mkdir -p "$HY"; for o in animations:enabled decoration:blur:enabled decoration:shadow:enabled; do echo true > "$HY/$o"; done

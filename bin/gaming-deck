@@ -5492,6 +5492,12 @@ cmd_upscale() {
 # While a game runs, one line every 5 s: epoch cpu°C gpu°C gpu-load% gpu-W
 # vram-MiB ram-MiB. At the end: a summary (notification + STATUS history).
 SESSIONS_DB="$GAMING_DIR/sessions.json"
+# the db as a JSON array; a damaged file (trailing junk) still gives its first value, never nothing
+sessions_db_read() {
+    local v=""
+    [[ -s "$SESSIONS_DB" ]] && v="$(jq -c . "$SESSIONS_DB" 2>/dev/null | head -n 1)"
+    if jq -e 'type == "array"' <<<"$v" >/dev/null 2>&1; then printf '%s\n' "$v"; else echo '[]'; fi
+}
 SESSION_SETTINGS="$GAMING_DIR/session.json"
 session_summary_on() { [[ "$(jq -r 'if .summary == false then "off" else "on" end' "$SESSION_SETTINGS" 2>/dev/null)" != off ]]; }
 
@@ -5551,8 +5557,13 @@ session_record_end() {   # key file started-epoch [name]
         }' "$f" | jq -c --arg k "$key" --arg n "${name:-$key}" --argjson t0 "$t0" --argjson d "$dur" '. + {key:$k, name:$n, start:$t0, duration:$d}')"
     jq -e . <<<"$sum" >/dev/null 2>&1 || { rm -f "$f"; return 0; }
     mkdir -p "$GAMING_DIR"
-    local db; db="$( [[ -s "$SESSIONS_DB" ]] && cat "$SESSIONS_DB" || echo '[]')"
-    jq --argjson s "$sum" '([$s] + .) | .[0:50]' <<<"$db" > "$SESSIONS_DB.tmp" && mv "$SESSIONS_DB.tmp" "$SESSIONS_DB"
+    # one writer at a time (two games ending together left a torn file), temp unique and beside the db
+    (
+        flock -w 10 9 || exit 0
+        t="$(mktemp "$SESSIONS_DB.XXXXXX")" || exit 0
+        if sessions_db_read | jq --argjson s "$sum" '([$s] + .) | .[0:50]' > "$t" && mv -f -- "$t" "$SESSIONS_DB"; then exit 0; fi
+        rm -f -- "$t"
+    ) 9>"$SESSIONS_DB.lock"
     rm -f "$f"
     notify "$(jq -r '.name' <<<"$sum") · $(jq -r '.duration | (. / 3600 | floor) as $h | ((. % 3600) / 60 | floor) as $m | if $h > 0 then "\($h) h \($m) min" else "\($m) min" end' <<<"$sum")" \
         "$(jq -r '[(if .gpuTempMax then "GPU \(.gpuTempMax) °C max" else empty end), (if .cpuTempMax then "CPU \(.cpuTempMax) °C max" else empty end),
@@ -5565,7 +5576,7 @@ cmd_sessions() {
     case "${1:-}" in
         on|off) mkdir -p "$GAMING_DIR"; jq -n --argjson v "$([[ "$1" == on ]] && echo true || echo false)" '{summary:$v}' > "$SESSION_SETTINGS"
                 log "✔ Session summary $1." ;;
-        *) if [[ -s "$SESSIONS_DB" ]]; then jq -c --argjson n "${1:-10}" '.[0:$n]' "$SESSIONS_DB"; else echo '[]'; fi ;;
+        *) sessions_db_read | jq -c --argjson n "${1:-10}" '.[0:$n]' ;;
     esac
 }
 
