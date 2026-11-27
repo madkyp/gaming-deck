@@ -29,7 +29,8 @@ install_deps() {
     done
 
     # Nerd Font: only suggested when none is installed
-    if ! fc-list 2>/dev/null | grep -qi "nerd"; then
+    # (grep without -q reads to the end: with pipefail, -q quitting early made fc-list die of SIGPIPE and the font look missing)
+    if ! fc-list : family 2>/dev/null | grep -i "nerd" >/dev/null; then
         if in_repo ttf-jetbrains-mono-nerd; then repo+=(ttf-jetbrains-mono-nerd); fi
     fi
 
