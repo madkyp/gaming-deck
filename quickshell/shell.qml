@@ -319,7 +319,7 @@ ShellRoot {
             ups = {}; if (g.source === "steam") upsProc.running = true;
             ioInfo = {}; if (g.source === "steam" || g.source === "umbral") { ioProc.command = [scriptPath, "iosched", g.key]; ioProc.running = true; }
             uopts = {}; if (g.source === "umbral") uoptsProc.running = true;
-            mods = {}; modsCheck = {}; modsList = []; if (g.source === "steam" || g.source === "umbral") modsProc.running = true;
+            mods = {}; modsCheck = {}; modsList = []; modsAsk = ""; if (g.source === "steam" || g.source === "umbral") modsProc.running = true;
             sug = {}; sugExpanded = false; if (g.source === "steam") sugProc.running = true;
             if (g.new) { seenProc.command = [scriptPath, "gseen", g.key]; seenProc.running = true; }
             fx = {}; fxConfirm = ""; if (gameView === "fx") openFx();
@@ -461,6 +461,22 @@ ShellRoot {
         // a Steam update waiting: the game isn't started from here until Steam has it in
         property var selUpdate: (selGameObj || {}).update || null
         property var gamesToUpdate: games.filter(function (g) { return !!g.update; })
+        // Steam updated a game after its mods were applied: PLAY asks first (a mod made for the old
+        // version can crash it or break the save)
+        property bool modsStale: mods.game_updated === true && mods.applied === true
+                                 && ((mods.enabled !== undefined && mods.enabled !== null ? mods.enabled : mods.mods || 0) > 0)
+        property string modsAsk: ""    // "play" | "mods": the PLAY waiting for an answer
+        function launchChecked(kind, force) {
+            if (modsStale && !force) { modsAsk = kind; return; }
+            modsAsk = "";
+            if (kind === "mods") runGame(["mplay", selGame], win.t("LAUNCHING…")); else playGame();
+        }
+        function agoText(e) {
+            var m = Math.max(0, Math.floor((Date.now() / 1000 - e) / 60));
+            var n = m < 60 ? m : m < 2880 ? Math.floor(m / 60) : Math.floor(m / 1440);
+            return m < 2 ? win.t("just now")
+                 : win.t(m < 60 ? "%1 min ago" : m < 2880 ? "%1 h ago" : "%1 days ago").replace("%1", n);
+        }
         function updateText(u) {
             if (!u) return "";
             var pct = u.total > 0 ? Math.floor(u.done * 100 / u.total) : 0;
@@ -579,7 +595,7 @@ ShellRoot {
                 if (win.gameArgs[0] === "fx" && win.fxScope === "library") { fxScanProc.cached = false; fxScanProc.running = true; }
                 if (win.selGame) gprofProc.running = true;
                 if (["clean", "proton", "gaming-import", "export"].indexOf(win.gameArgs[0]) >= 0) { protonProc.running = true; gcleanProc.running = true; }
-                if (win.gameArgs[0] === "mtoggle") modsProc.running = true;
+                if (["mtoggle", "mchecked", "gplay", "mplay"].indexOf(win.gameArgs[0]) >= 0) modsProc.running = true;
                 if (win.gameArgs[0] === "gprofile" && win.gameArgs[1] === "set" && win.wrapAfterSave) {
                     win.wrapAfterSave = false;
                     if (c === 0) { Qt.callLater(function () { win.steamDo(["wrap=on"], win.t("WRAPPING…")); }); return; }
@@ -1630,7 +1646,7 @@ ShellRoot {
                                 }
                                 MouseArea {
                                     anchors.fill: parent; cursorShape: Qt.PointingHandCursor; enabled: !win.gameBusy
-                                    onClicked: if (win.selUpdate) win.openSteamPage(); else win.playGame()
+                                    onClicked: if (win.selUpdate) win.openSteamPage(); else win.launchChecked("play")
                                 }
                             }
                         }
@@ -1650,6 +1666,43 @@ ShellRoot {
                             }
                             MiniBtn { width: Math.max(170, implicitWidth); height: 30; label: win.t("UPDATE IN STEAM"); tint: pal.amber; onClicked: win.openSteamPage() }
                             MiniBtn { width: Math.max(90, implicitWidth); height: 30; label: win.t("CHECK AGAIN"); primary: false; on: !win.gameBusy; onClicked: gamesProc.running = true }
+                        }
+                    }
+
+                    // PLAY on a game whose mods predate Steam's last update: say so before it starts
+                    Rectangle {
+                        Layout.fillWidth: true
+                        visible: win.modsAsk !== "" && win.modsStale
+                        implicitHeight: staleCol.implicitHeight + 18; radius: 8
+                        color: Qt.rgba(0.98, 0.75, 0.14, 0.08); border.color: pal.amber; border.width: 1
+                        ColumnLayout {
+                            id: staleCol; anchors.fill: parent; anchors.margins: 9; spacing: 8
+                            Text {
+                                Layout.fillWidth: true; wrapMode: Text.WordWrap; color: pal.amber; font.family: win.mono; font.pixelSize: 11
+                                text: "⚠ " + win.t("Steam updated this game after its mods were applied: some may not work with this version (script extenders and .dll mods break first). Look for mod updates, or check them in Crisol, before playing.")
+                                      + ((win.mods.saves || {}).copies ? " " + win.t("Your saves are copied before it starts.") : "")
+                            }
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 6
+                                MiniBtn {
+                                    height: 28; label: win.t("LOOK FOR UPDATES"); tint: pal.amber; on: !modsCheckProc.running
+                                    onClicked: { win.modsCheck = {}; modsCheckProc.forGame = win.selGame; modsCheckProc.running = true; }
+                                }
+                                MiniBtn { height: 28; label: win.t("OPEN IN CRISOL"); primary: false; on: !win.gameBusy; onClicked: win.runGame(["mopen", win.selGame], "OPENING…") }
+                                MiniBtn {
+                                    height: 28; label: win.t("THEY WORK"); primary: false; on: !win.gameBusy
+                                    onClicked: win.runGame(["mchecked", win.selGame], win.t("SAVING…"))
+                                }
+                                Item { Layout.fillWidth: true }
+                                Text {
+                                    visible: modsCheckProc.running || win.modsCheck.updates !== undefined
+                                    color: pal.dim; font.family: win.mono; font.pixelSize: 9
+                                    text: modsCheckProc.running ? win.t("asking Nexus…")
+                                          : win.modsCheck.updates ? "↑ " + win.modsCheck.updates + win.t(" with a newer version") : win.t("✓ all up to date")
+                                }
+                                MiniBtn { height: 28; label: win.t("PLAY ANYWAY"); primary: false; on: !win.gameBusy; onClicked: win.launchChecked(win.modsAsk, true) }
+                                MiniBtn { height: 28; implicitWidth: 34; label: "✕"; primary: false; onClicked: win.modsAsk = "" }
+                            }
                         }
                     }
 
@@ -1851,6 +1904,19 @@ ShellRoot {
                                     }
                                 }
                             }
+                            // Crisol copies the saves before a game is played with mods: say when, and where they're restored
+                            RowLayout {
+                                Layout.fillWidth: true; spacing: 8
+                                visible: !!win.mods.mods && win.mods.saves !== undefined
+                                Text { text: win.t("SAVES"); Layout.preferredWidth: 52; color: pal.dim; font.family: win.mono; font.pixelSize: 9; font.letterSpacing: 1 }
+                                Text {
+                                    id: savesTxt
+                                    Layout.fillWidth: true; wrapMode: Text.WordWrap; color: pal.dim; font.family: win.mono; font.pixelSize: 10
+                                    property var sv: win.mods.saves || {}
+                                    text: sv.copies ? win.t("copied ") + win.agoText(sv.last) + "  ·  " + sv.copies + win.t(" kept in Crisol (restore: ⋮ → Game settings → Saves)")
+                                                    : win.t("no copy yet: Crisol makes one before the game is played with mods")
+                                }
+                            }
                             RowLayout {
                                 Layout.fillWidth: true; spacing: 6
                                 visible: !!win.mods.mods
@@ -1889,7 +1955,7 @@ ShellRoot {
                                 Item { Layout.fillWidth: true }
                                 MiniBtn {
                                     label: win.t("PLAY WITH MODS"); visible: (win.mods.enabled !== undefined && win.mods.enabled !== null ? win.mods.enabled : win.mods.mods || 0) > 0
-                                    on: !win.gameBusy && !win.selUpdate; onClicked: win.runGame(["mplay", win.selGame], "LAUNCHING…")
+                                    on: !win.gameBusy && !win.selUpdate; onClicked: win.launchChecked("mods")
                                 }
                                 // the way to update mods (without Premium it goes through Nexus' page): stands out when there's something to do
                                 MiniBtn {
@@ -2146,7 +2212,7 @@ ShellRoot {
                         MiniBtn {
                             width: Math.max(76, implicitWidth); height: 32; label: win.t("▶ PLAY"); tint: pal.ok
                             on: !win.gameBusy && !win.selUpdate
-                            onClicked: win.playGame()
+                            onClicked: win.launchChecked("play")
                         }
                     }
                     }

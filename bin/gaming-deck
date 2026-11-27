@@ -1358,7 +1358,7 @@ cmd_mods() {
     have "$CRISOL" || { echo '{}'; return 0; }
     crisol_cli --list 2>/dev/null | jq -c --arg k "$key" \
         'first(.[] | select(.key == $k) | {mods, enabled, profile, profiles, applied, pending_changes, updates, updates_checked,
-                                          game_updated, layout, loader}) // {}' \
+                                          game_updated, saves, layout, loader}) // {}' \
         2>/dev/null || echo '{}'
 }
 # mlist key — the game's mods in Crisol, in load order: [{name, version, enabled}] (Crisol's --export)
@@ -1426,6 +1426,16 @@ cmd_mplay() {
     log "▶ Playing with mods: $(game_label "$key")"; history_add "play with mods" crisol "$key" 0
 }
 
+# mchecked <key> — the mods were checked after Steam updated the game: Crisol drops its warning
+cmd_mchecked() {
+    local key="$1" out
+    [[ "$key" == steam:* || "$key" == umbral:* ]] || { err "use: mchecked steam:<id>|umbral:<id>"; return 2; }
+    have "$CRISOL" || { err "Crisol is not installed"; return 4; }
+    out="$(crisol_cli --mark-checked "$key" 2>&1)" && jq -e '.ok == true' <<<"$out" >/dev/null 2>&1 \
+        || { err "${out:-Crisol could not mark it} (needs Crisol ≥ 0.3.0-24)"; return 3; }
+    log "✔ $(game_label "$key"): mods marked as checked for this version"
+}
+
 # gstop umbral:<id> — close a game through Umbral (≥ 0.11), which also ends its wineserver
 cmd_gstop() {
     local key="$1"
@@ -1448,9 +1458,19 @@ steam_update_blocks() {   # key
     err "$(game_label "$1") has an update in Steam ($(jq -r .state <<<"$u")): update it there first"
     return 0
 }
+# before a launch from here: a game that plays with Crisol's mods gets its saves copied (Crisol keeps
+# the last 5, at most one every 10 minutes; a launch from Steam gets it through --launch-command)
+mods_save_backup() {
+    have "$CRISOL" || return 0
+    local r; r="$(timeout 120 env -u LD_LIBRARY_PATH -u LD_PRELOAD "$CRISOL" --backup-saves "$1" 2>/dev/null)" || return 0
+    jq -e '.made == true' <<<"$r" >/dev/null 2>&1 && log "✔ Saves backed up before playing with mods (Crisol keeps the last 5)"
+    return 0
+}
+
 cmd_gplay() {
     local key="$1"
     steam_update_blocks "$key" && return 6
+    [[ "$key" =~ ^(steam:[0-9]+|umbral:[A-Za-z0-9._:-]+)$ ]] && mods_save_backup "$key"
     case "$key" in
         steam:*)
             [[ "${key#steam:}" =~ ^[0-9]+$ ]] || { err "bad Steam key"; return 2; }
@@ -2483,6 +2503,7 @@ Gaming
   cover set <game> <image> | clear <game>   A cover of your own for the library (PNG, JPEG or WebP)
   mlist <game>                  Its mods in Crisol, in load order (name, version, on/off)
   mtoggle <game> <uid> on|off   Switch one of its mods on or off in Crisol's active profile (then mapply)
+  mchecked <game>               The mods were checked after Steam updated the game: drop Crisol's warning
   uopts umbral:<id>             An Umbral game's options (Umbral 0.12+)
   uset umbral:<id> k=v …        Change them: gamemode=on fps_limit=120 env.NAME=value (env.NAME= removes)
   sessions [N|on|off]           Last game sessions (temps, load, power) · turn the end-of-game summary on/off
@@ -5645,6 +5666,7 @@ main() {
         mods)        cmd_mods "${1:-}" ;;
         mopen)       cmd_mopen "${1:-}" ;;
         mplay)       cmd_mplay "${1:-}" ;;
+        mchecked)    cmd_mchecked "${1:-}" ;;
         mapply)      cmd_mapply "${1:-}" "${2:-}" ;;
         mlist)       cmd_mlist "${1:-}" ;;
         mtoggle)     cmd_mtoggle "${1:-}" "${2:-}" "${3:-}" ;;

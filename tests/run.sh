@@ -671,6 +671,17 @@ case "$1" in
   --list) echo "[{\"key\":\"steam:100\",\"name\":\"G\",\"mods\":2,\"enabled\":1,\"profile\":\"Main\",\"applied\":true,\"pending_changes\":false,\"updates\":1,\"layout\":\"me3\",\"loader\":{\"name\":\"ME3\",\"level\":\"required\",\"installed\":true}}]" ;;
   --play) [ "$2" = steam:100 ] || { echo "No existe el juego $2" >&2; exit 2; } ;;
 esac'
+CRM="$(cat "$T/bin/crisol")"
+stub crisol 'case "$1" in
+  --list) echo "[{\"key\":\"steam:100\",\"mods\":2,\"enabled\":2,\"applied\":true,\"game_updated\":true,\"saves\":{\"copies\":5,\"last\":1700000000}}]" ;;
+  --mark-checked) [ "$2" = steam:100 ] && echo "{\"ok\":true,\"game_updated\":false}" || exit 2 ;;
+esac'
+eq "mods: Crisol's save copies and the game-updated flag" "$("$CD" mods steam:100 | jq -c '[.saves.copies, .game_updated]')" '[5,true]'
+has "mchecked marks the mods as checked in Crisol" "$("$CD" mchecked steam:100 2>&1)" "mods marked as checked"
+"$CD" mchecked steam:5 >/dev/null 2>&1; eq "…Crisol refuses (or is older) → 3" "$?" 3
+"$CD" mchecked foo >/dev/null 2>&1; eq "…not a game key → 2" "$?" 2
+GAMING_DECK_CRISOL=crisol-missing "$CD" mchecked steam:100 >/dev/null 2>&1; eq "…without Crisol → 4" "$?" 4
+printf '%s\n' "$CRM" > "$T/bin/crisol"
 eq "mods: the game's mods in Crisol" "$("$CD" mods steam:100 | jq -c '[.mods, .enabled, .updates, .loader.name]')" '[2,1,1,"ME3"]'
 eq "a game with mods in Crisol gets Gaming Deck's controller suggestion, first and ★" "$("$CD" gsuggest 100 | jq -c '.suggestions[0] | [.token, .deck, .recommended]')" '["SDL_GAMECONTROLLER_IGNORE_DEVICES_EXCEPT=0x28DE/0x0000",true,true]'
 eq "…not without Crisol" "$(GAMING_DECK_CRISOL=crisol-missing "$CD" gsuggest 100 | jq '[.suggestions[]? | select(.deck)] | length')" 0
@@ -723,6 +734,23 @@ has "PLAY starts an Umbral game through Umbral" "$(cat "$T/umbral.log")" "umbral
 has "PLAY starts a Steam game through Steam" "$(cat "$T/steam.log")" "steam://rungameid/100"
 "$CD" gplay umbral:nope >/dev/null 2>&1; eq "unknown Umbral game refused" "$?" 2
 "$CD" gplay 'steam:1;rm' >/dev/null 2>&1; eq "bad key refused" "$?" 2
+# saves: a game that plays with Crisol's mods gets them copied before PLAY; mods says when
+CRL="$(cat "$T/bin/crisol")"
+stub crisol 'echo "crisol $*" >> "'"$T"'/crisol.log"
+case "$1" in
+  --backup-saves) [ "$2" = umbral:1484d426be ] && echo "{\"ok\":true,\"made\":true,\"id\":\"x\",\"copies\":3,\"last\":1700000000}" \
+                  || echo "{\"ok\":true,\"made\":false,\"why\":\"no-mods\",\"copies\":0,\"last\":0}" ;;
+  --mark-checked) [ "$2" = steam:100 ] && echo "{\"ok\":true,\"game_updated\":false}" || { echo "No existe el juego $2" >&2; exit 2; } ;;
+  --list) echo "[{\"key\":\"steam:100\",\"mods\":2,\"enabled\":2,\"applied\":true,\"game_updated\":true,\"saves\":{\"copies\":5,\"last\":1700000000}}]" ;;
+esac'
+rm -f "$T/crisol.log"; O="$("$CD" gplay umbral:1484d426be 2>&1)"
+has "PLAY asks Crisol to copy the saves first" "$(cat "$T/crisol.log")" "crisol --backup-saves umbral:1484d426be"
+has "…and says so when it made a copy" "$O" "Saves backed up before playing with mods"
+O="$("$CD" gplay steam:100 2>&1)"
+eq "…nothing said when there was nothing to copy" "$(grep -c 'Saves backed up' <<<"$O")" 0
+stub crisol 'exit 1'
+"$CD" gplay steam:100 >/dev/null 2>&1; eq "…an older Crisol (no --backup-saves) never stops PLAY" "$?" 0
+stub crisol "$(sed 1d <<<"$CRL")"
 unset GAMING_DECK_STEAM_ROOT GAMING_DECK_STEAM_RUNNING GAMING_DECK_UMBRAL_CONFIG
 # ---------------------------------------------------------- 2.9 health ----
 section "gaming health"
