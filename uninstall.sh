@@ -4,8 +4,17 @@ set -euo pipefail
 
 # the in-game panel's key in Hyprland's config goes first (it's the deck that removes it)
 [[ -x "$HOME/.local/bin/gaming-deck" ]] && "$HOME/.local/bin/gaming-deck" panel key off >/dev/null 2>&1 || true
+rm -f "$HOME/.local/lib/gaming-deck/quickshell-0.3.2-qt6.12.1"
 rm -f "$HOME/.local/bin/gaming-deck"
 rm -f "$HOME/.local/bin/gaming-deck-web"
+SRC="$(cd "$(dirname "$0")" && pwd)"
+for module in "$SRC"/bin/decklib/*.sh "$SRC"/bin/deckstudio/*.py; do
+    rm -f -- "$HOME/.local/bin/${module#"$SRC/bin/"}"
+done
+rmdir "$HOME/.local/bin/decklib" "$HOME/.local/bin/deckstudio" 2>/dev/null || true
+for component in "$SRC"/quickshell/[A-Z]*.qml; do
+    rm -f -- "$HOME/.config/quickshell/gaming-deck/${component##*/}"
+done
 rm -f "$HOME/.config/quickshell/gaming-deck/shell.qml"
 rm -f "$HOME/.config/quickshell/gaming-deck/es.js"
 rm -f "$HOME/.config/quickshell/gaming-deck-overlay/shell.qml"

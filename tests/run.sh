@@ -130,6 +130,14 @@ section "CLI"
 
 section "Version & self-update"
 PATH="$T/bin:$PATH" "$ROOT/install.sh" --no-deps >/dev/null 2>&1; eq "install.sh works in a clean HOME" "$?" 0
+installed="$HOME/.local/bin/gaming-deck"
+eq "installed CLI resolves all its modules" "$("$installed" help)" "$("$CD" help)"
+eq "installed Umbral hook matches the checkout" "$("$installed" hook umbral:clean)" "$("$CD" hook umbral:clean)"
+for file in "$ROOT"/bin/decklib/*.sh "$ROOT"/bin/deckstudio/*.py "$ROOT"/quickshell/[A-Z]*.qml; do
+    if [[ "$file" == "$ROOT"/bin/* ]]; then dest="$HOME/.local/bin/${file#"$ROOT/bin/"}"
+    else dest="$HOME/.config/quickshell/gaming-deck/${file##*/}"; fi
+    cmp -s "$file" "$dest" || bad "missing or stale component: $dest"
+done
 HEAD_SHA="$(git -C "$ROOT" rev-parse HEAD 2>/dev/null)"
 yes "the test checkout is a readable git repo" "[[ -n '$HEAD_SHA' ]]"
 eq "installed commit recorded" "$("$CD" version | key /dev/stdin COMMIT)" "$HEAD_SHA"
@@ -254,7 +262,8 @@ eq "file still has balanced braces" "$(grep -c '{' "$LC")" "$(grep -c '}' "$LC")
 # steamapply: with Steam open it says so (3); --close shuts it down cleanly, applies, starts it again
 GAMING_DECK_STEAM_RUNNING=1 "$CD" steamapply 200 wrap=on >/dev/null 2>&1; eq "steamapply: Steam open → 3, nothing written" "$?" 3
 hasnt "…its launch options untouched" "$(cat "$LC")" "gaming-deck run"
-rm -f "$T/steam.log"; GAMING_DECK_STEAM_RUNNING=1 "$CD" steamapply 200 wrap=on --close >/dev/null 2>&1; eq "…--close: applies" "$?" 0
+mkdir -p "$T/proc-sa"
+rm -f "$T/steam.log"; PROC_ROOT="$T/proc-sa" GAMING_DECK_STEAM_RUNNING=1 "$CD" steamapply 200 wrap=on --close >/dev/null 2>&1; eq "…--close: applies" "$?" 0
 has "…launch options now go through the deck" "$(bash -c 'source "$1"; vdf_get "$2" UserLocalConfigStore/Software/Valve/Steam/apps/200 LaunchOptions' _ "$CD" "$LC")" "gaming-deck run"
 eq "…Steam was shut down cleanly, then started again" "$(paste -sd, "$T/steam.log")" "steam -shutdown,steam "
 "$CD" steamwrap 200 off >/dev/null
@@ -284,6 +293,8 @@ section "Gaming: profiles + run wrapper"
 "$CD" gprofile set steam:200 nice=5 >/dev/null 2>&1;            eq "nice out of range refused" "$?" 2
 "$CD" gprofile set steam:200 'env=BAD-NAME=1' >/dev/null 2>&1;  eq "bad env name refused" "$?" 2
 "$CD" gprofile set steam:200 'prefix=gamescope; rm' >/dev/null 2>&1; eq "shell syntax in prefix refused" "$?" 2
+"$CD" gprofile set steam:205 gamemode=false 'args=-profile "Mi personaje"' >/dev/null
+eq "quoted args stay together" "$("$CD" run --profile steam:205 -- printf "<%s>")" "<-profile><Mi personaje>"
 "$CD" gprofile set steam:200 gamemode=true mangohud=false 'env=FOO=bar DXVK_HUD=fps' 'args=-windowed' >/dev/null
 stub gamemoderun 'echo "gamemoderun" >> "'"$T"'/wrap.log"; exec "$@"'
 printf '#!/bin/sh\necho "FOO=$FOO HUD=$DXVK_HUD args=$*"\n' > "$T/fake/game"; chmod +x "$T/fake/game"
@@ -309,6 +320,12 @@ section "Gaming: status + ProtonDB"
 mkdir -p "$T/proc/4242" "$T/proc/4243" "$T/proc/99"
 printf 'HOME=/x\0SteamAppId=100\0' > "$T/proc/4243/environ"; printf 'SteamAppId=100\0' > "$T/proc/4242/environ"
 printf 'SteamAppId=0\0' > "$T/proc/99/environ"
+mkdir -p "$T/proc/10" "$T/proc/11"
+for runtime_pid in 10 11; do
+    ln -s /usr/bin/steam-runtime-launch-client "$T/proc/$runtime_pid/exe"
+done
+printf 'SteamAppId=100\0' > "$T/proc/10/environ"
+printf 'SteamAppId=777\0' > "$T/proc/11/environ"
 eq "running game found once (lowest pid), id 0 ignored" "$(PROC_ROOT="$T/proc" bash -c 'source "$1"; running_games' _ "$CD")" "$(printf '100\t4242')"
 yes "gstatus is valid JSON" "\"$CD\" gstatus | jq -e '.gamemode | has(\"ingroup\") and has(\"pending\")' >/dev/null"
 mkdir -p "$T/pdb"; printf '{"tier":"platinum","score":0.9,"total":10,"trendingTier":"gold","confidence":"strong"}' > "$T/pdb/100.json"
@@ -784,7 +801,7 @@ eq "one command for everything missing" "$(jq -r .installAll <<<"$HJ")" "sudo pa
 eq "counts" "$(jq -c '[.fail, .warn]' <<<"$HJ")" "[3,3]"
 HJ="$(FAKE_NTSYNC_MOD=0 hrun)"; eq "ntsync module present but not loaded → load command" "$(st ntsync)" warn
 # NVIDIA, updated without a reboot
-rm -rf "$H/sys" "$H/db"; mkdir -p "$H/sys/class/drm/card0/device" "$H/sys/drivers/nvidia" "$H/sys/module/nvidia" "$H/sys/module/nvidia_drm/parameters"
+rm -rf "${H:?}/sys" "${H:?}/db"; mkdir -p "$H/sys/class/drm/card0/device" "$H/sys/drivers/nvidia" "$H/sys/module/nvidia" "$H/sys/module/nvidia_drm/parameters"
 echo 0x10de > "$H/sys/class/drm/card0/device/vendor"; ln -s ../../../../drivers/nvidia "$H/sys/class/drm/card0/device/driver"
 echo 610.10 > "$H/sys/module/nvidia/version"; echo Y > "$H/sys/module/nvidia_drm/parameters/modeset"
 echo 1048576 > "$H/proc/sys/vm/max_map_count"; touch "$H/ntsync"; printf '[multilib]\nInclude = /etc/pacman.d/mirrorlist\n' > "$H/pacman.conf"
@@ -1068,10 +1085,16 @@ eq "32-bit d3dcompiler for a 32-bit exe" "$(readlink "$W/d3dcompiler_47.dll")" "
 echo real > "$SG/dxgi.dll"
 O="$("$CD" fx mode steam:5000 reshade "$SG/StoryGame.exe" dxgi 2>&1)"; eq "a game's own dxgi.dll is never replaced" "$?" 3
 eq "…left untouched" "$(cat "$SG/dxgi.dll")" real
+eq "failed API switch keeps working link" "$(readlink "$W/d3d9.dll")" "$FXB/current/ReShade32.dll"
 rm -f "$SG/dxgi.dll"
 "$CD" fx mode steam:5000 reshade "$W/StoryGame-Win64-Shipping.exe" >/dev/null 2>&1
 "$CD" fx set steam:5000 off >/dev/null
 eq "OFF leaves the game folder as it was" "$(ls -A "$W" | paste -sd ,)" "$BEFORE"
+echo original > "$W/ReShade.ini"
+"$CD" fx mode steam:5000 reshade >/dev/null
+"$CD" fx set steam:5000 off >/dev/null
+eq "restores a preexisting ini" "$(cat "$W/ReShade.ini")" original
+rm "$W/ReShade.ini"
 eq "profile off" "$("$CD" gprofile get steam:5000 | jq -c '[.fx]')" '[false]'
 "$CD" fx mode steam:5000 reshade /etc/passwd >/dev/null 2>&1; eq "only the game's own executables" "$?" 2
 unset GAMING_DECK_RESHADE_URL GAMING_DECK_FF_D3DC_URL GAMING_DECK_FF_D3DC_SHA64 GAMING_DECK_FF_D3DC_SHA32 GAMING_DECK_STEAM_ROOT \
@@ -1718,16 +1741,16 @@ yes "pop-ups off: run leaves it alone" "[[ ! -e '$T/qs.log' ]]"
 eq "panel status" "$("$CD" panel status | jq -c '[.key, .toast, .installed, .running]')" '["SUPER + SHIFT + P",false,true,false]'
 export GAMING_DECK_PANEL_QML="$T/no-panel.qml"; unset GAMING_DECK_STEAM_ROOT GAMING_DECK_STEAM_RUNNING
 # every key of es.js must still be a string of the GUI or the backend, or it is dead
-src="$(cat "$ROOT/quickshell/shell.qml" "$CD")"; src="${src//\'\"\'\"\'/\'}"
+src="$(cat "$ROOT/quickshell/shell.qml" "$ROOT"/quickshell/[A-Z]*.qml "$CD" "$ROOT"/bin/decklib/*.sh)"; src="${src//\'\"\'\"\'/\'}"
 dead=0
 while IFS= read -r k; do [[ "$src" == *"$k"* ]] || { dead=$((dead + 1)); echo "    dead key: $k"; }
 done < <(sed -n 's/^    "\(\([^"\\]\|\\.\)*\)": .*/\1/p' "$ROOT/quickshell/es.js")
 eq "no dead Spanish keys" "$dead" 0
 if (( $(grep -c '^    "' "$ROOT/quickshell/es.js") > 600 )); then ok "es.js has the keys"; else bad "es.js has the keys" "fewer than 600"; fi
 # every win.X / pal.X the GUI uses is defined (a split or a prune can drop one; QML only notices at run time)
-undef="$(python3 - "$ROOT/quickshell/shell.qml" <<'PY2'
+undef="$(python3 - "$ROOT/quickshell/shell.qml" "$ROOT"/quickshell/[A-Z]*.qml <<'PY2'
 import re, sys
-t = open(sys.argv[1]).read()
+t = "\n".join(open(path).read() for path in sys.argv[1:])
 have = set(re.findall(r'property\s+(?:\w+\s+)?\w+\s+(\w+)', t)) | set(re.findall(r'function\s+(\w+)', t)) | set(re.findall(r'\bid:\s*(\w+)', t))
 have |= {"visible", "width", "height", "color", "screen", "title", "implicitWidth", "implicitHeight", "contentItem"}
 # processes and timers are reached by id (fooProc.running = true): those ids must exist too

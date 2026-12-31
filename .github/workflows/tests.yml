@@ -10,7 +10,7 @@ jobs:
     container: archlinux:latest
     steps:
       - name: Install dependencies
-        run: pacman -Syu --noconfirm --needed bash coreutils findutils grep sed gawk util-linux procps-ng jq libarchive shellcheck git python
+        run: pacman -Syu --noconfirm --needed bash coreutils findutils grep sed gawk util-linux procps-ng jq libarchive shellcheck git python pyside6
 
       - uses: actions/checkout@v5
 
@@ -22,3 +22,5 @@ jobs:
 
       - name: Test suite
         run: tests/run.sh
+      - name: FX Studio (offscreen)
+        run: python tests/studio.py

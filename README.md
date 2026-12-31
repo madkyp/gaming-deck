@@ -8,6 +8,7 @@
 ![QuickShell 0.3+](https://img.shields.io/badge/QuickShell-0.3%2B-5eead4)
 [![Umbral compatible](https://img.shields.io/badge/Umbral-compatible-a78bfa)](https://github.com/madkyp/umbral-project)
 
+**[FX Studio · Guía en español](docs/fx-studio.md)** — Open FX Studio from LIBRARY or FX. Includes a Qt preset editor, screenshot comparison, combined launch profiles and performance history. Requires Python and PySide6.
 **Per-game profiles, visual shaders and gaming status for Steam and [Umbral](https://github.com/madkyp/umbral-project) games on Arch / CachyOS**, with a [QuickShell](https://quickshell.outfoxxed.me/) UI (Wayland / Hyprland): your library as covers, each game's page with its launch profile, **ReShade / vkBasalt** looks, **FSR 4 / DLSS / XeSS** upgrades and mods, live GPU/CPU status, a health check of what games need, and the game-side clean-up.
 
 Gaming Deck was the GAMING tab of **Control Deck**, which became two apps: **[System Deck](https://github.com/madkyp/system-deck)** (install, manage, update and clean up your apps) and Gaming Deck. Installing Gaming Deck brings your game profiles, looks and ReShade over by itself (see [From Control Deck](#-from-control-deck)).
@@ -15,6 +16,8 @@ Gaming Deck was the GAMING tab of **Control Deck**, which became two apps: **[Sy
 > 🤖 **This project was built with the help of AI.** See the [disclaimer](#-disclaimer) below.
 
 ---
+
+See the [module map and test commands](docs/modules.md) for the modular CLI, Quickshell UI and FX Studio.
 
 ## ✨ Features
 
@@ -127,8 +130,8 @@ cd gaming-deck
 
 ## 🖱️ Usage
 
-- From your app launcher: **"Gaming Deck"** — or `qs -c gaming-deck`.
-- Open straight on a section: `GAMING_DECK_VIEW=fx qs -c gaming-deck` (`status`, `health`, `shaders`, `bench`, `prefixes`, `maint`).
+- From your app launcher: **"Gaming Deck"** — or `gaming-deck ui`.
+- Open straight on a section: `GAMING_DECK_VIEW=fx gaming-deck ui` (`status`, `health`, `shaders`, `bench`, `prefixes`, `maint`).
 - Full CLI: `gaming-deck help`. Steam calls `gaming-deck run %command%` for the games set up with **USE IN STEAM**.
 
 ## 🏗️ How it works

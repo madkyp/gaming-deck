@@ -1,5 +1,7 @@
 # GAMING tab — design notes and module status
 
+
+> Historical implementation notes. The original hardware snapshot describes phase 0. For the current FX workflow, see [FX Studio](fx-studio.md).
 This document tracks the gaming extension of Gaming Deck: what was found on
 the reference system, how the modules fit the existing architecture, and what
 each implemented module does, needs and depends on.
@@ -25,8 +27,7 @@ group yet. Everything else in Gaming Deck already goes through `pkexec`.
 
 ## Architecture (phase 1)
 
-- **Same pattern as the rest of the app**: all logic in `bin/gaming-deck`
-  subcommands (JSON / `KEY=VALUE` out), the QML only renders and calls them.
+- **Runtime layout**: [module map](modules.md). The CLI loads Bash modules from `bin/decklib/`. The Quickshell window uses page components and a process controller. FX Studio lives in `bin/deckstudio/`.
 - **Data**: `~/.local/share/gaming-deck/gaming/profiles.json`
   (`{"default": {...}, "steam:<appid>": {...}}`); ProtonDB cache in
   `~/.cache/gaming-deck/protondb/<appid>.json` (24 h).

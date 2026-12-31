@@ -11,10 +11,10 @@ WITH_DEPS=1
 [[ "${1:-}" == "--no-deps" ]] && WITH_DEPS=0
 
 # Package names (official repos / AUR). The font is handled separately.
-REQUIRED=(quickshell jq libarchive polkit curl)
+REQUIRED=(python pyside6 util-linux quickshell jq libarchive polkit curl)
 # gaming tools the deck drives (GameMode, MangoHud, gamescope), notifications,
 # the file chooser (IMPORT), python (reads a game's .exe for ReShade)
-OPTIONAL=(gamemode lib32-gamemode mangohud lib32-mangohud gamescope libnotify zenity python hyprpolkitagent)
+OPTIONAL=(python-pillow gamemode lib32-gamemode mangohud lib32-mangohud gamescope libnotify zenity hyprpolkitagent)
 
 is_installed() { pacman -Qq "$1" &>/dev/null; }
 in_repo()      { pacman -Si "$1" &>/dev/null; }
@@ -70,6 +70,10 @@ fi
 # ---- files ------------------------------------------------------------------
 echo "== Installing Gaming Deck =="
 echo "→ backend   ~/.local/bin/gaming-deck"
+# Ship the runtime modules before switching either entry point.
+for module in "$SRC"/bin/decklib/*.sh "$SRC"/bin/deckstudio/*.py; do
+    install -Dm644 "$module" "$HOME/.local/bin/${module#"$SRC/bin/"}"
+done
 install -Dm755 "$SRC/bin/gaming-deck" "$HOME/.local/bin/gaming-deck"
 install -Dm755 "$SRC/bin/gaming-deck-web" "$HOME/.local/bin/gaming-deck-web"
 
@@ -79,6 +83,8 @@ gtk-update-icon-cache -qtf "$HOME/.local/share/icons/hicolor" >/dev/null 2>&1 ||
 
 echo "→ launcher  ~/.local/share/applications/gaming-deck.desktop"
 install -Dm644 "$SRC/gaming-deck.desktop" "$HOME/.local/share/applications/gaming-deck.desktop"
+# Graphical launchers may not include ~/.local/bin in PATH.
+sed -i "s|^Exec=gaming-deck ui$|Exec=\"$HOME/.local/bin/gaming-deck\" ui|" "$HOME/.local/share/applications/gaming-deck.desktop"
 update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || true
 
 # version info, used by the deck to spot a newer version of itself on GitHub
@@ -97,6 +103,9 @@ echo "→ version   ${commit:0:7}"
 echo "→ GUI       ~/.config/quickshell/gaming-deck/shell.qml"
 install -Dm644 "$SRC/quickshell/overlay.qml" "$HOME/.config/quickshell/gaming-deck-overlay/shell.qml"
 install -Dm644 "$SRC/quickshell/panel.qml" "$HOME/.config/quickshell/gaming-deck-panel/shell.qml"
+for component in "$SRC"/quickshell/[A-Z]*.qml; do
+    install -Dm644 "$component" "$HOME/.config/quickshell/gaming-deck/${component##*/}"
+done
 install -Dm644 "$SRC/quickshell/es.js" "$HOME/.config/quickshell/gaming-deck/es.js"
 install -Dm644 "$SRC/quickshell/shell.qml" "$HOME/.config/quickshell/gaming-deck/shell.qml"
 
@@ -109,7 +118,7 @@ fi
 
 echo
 echo "✔ Installed."
-echo "  Run it with:  qs -c gaming-deck   (or \"Gaming Deck\" from your app menu)"
+echo "  Run it with:  gaming-deck ui   (or \"Gaming Deck\" from your app menu)"
 # the in-game panel's key, once (it edits Hyprland's config, with a backup)
 if [[ -z "$(jq -r '.key // empty' "$HOME/.local/share/gaming-deck/gaming/panel.json" 2>/dev/null)" ]]; then
     echo "  In-game panel (achievements, guides, notes): set its key with  gaming-deck panel key F6"

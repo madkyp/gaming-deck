@@ -2,7 +2,7 @@
 Type=Application
 Name=Gaming Deck
 Comment=Game profiles, visual shaders (ReShade/vkBasalt), upscaling and gaming status for Steam and Umbral
-Exec=qs -c gaming-deck
+Exec=gaming-deck ui
 Icon=gaming-deck
 Terminal=false
 Categories=Game;Utility;
