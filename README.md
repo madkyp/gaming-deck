@@ -54,6 +54,8 @@ The sidebar has nine sections, in English or Spanish (**ESP / ENG** at the botto
 
 Drag the divider to compare a screenshot with a simulated preview of supported effects. For the actual in-game result, open **Compare** and select two ReShade captures.
 
+[![Compare the same Hogwarts Legacy frame before and after ReShade](screenshots/compare.png)](screenshots/compare.png)
+
 ### Library and game profiles
 
 | Steam and Umbral | Recently played |

@@ -391,7 +391,7 @@ Item {
     Process {
         id: selfcheckProcObject
         command: [win.scriptPath, "selfcheck"]
-        stdout: StdioCollector { onStreamFinished: { try { win.deckNew = JSON.parse(text); } catch (e) { win.deckNew = {}; } } }
+        stdout: StdioCollector { onStreamFinished: { try { win.deckNew = JSON.parse(text); if (!versionProc.running) versionProc.running = true; } catch (e) { win.deckNew = {}; } } }
     }
     Process {
         id: protonProcObject

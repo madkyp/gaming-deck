@@ -22,5 +22,7 @@ jobs:
 
       - name: Test suite
         run: tests/run.sh
+      - name: Verify installed revision detection
+        run: bash tests/installed-revision.sh
       - name: FX Studio (offscreen)
         run: python tests/studio.py

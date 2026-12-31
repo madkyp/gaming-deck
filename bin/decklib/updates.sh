@@ -5,8 +5,23 @@
 # ===========================================================================
 install_info() { [[ -f "$INSTALL_INFO" ]] && sed -n "s/^$1=//p" "$INSTALL_INFO" | head -1; }
 
+# Local deployments may precede the commit. A pull alone is not an install.
+installed_revision() {
+    local src old head branch
+    src="$(install_info SRC)"; old="$(install_info COMMIT)"; branch="$(install_info BRANCH)"
+    if [[ -n "$src" && -d "$src/.git" ]] &&
+        head="$(git -C "$src" rev-parse --verify HEAD 2>/dev/null)" &&
+        [[ "$head" != "$old" && "$(git -C "$src" branch --show-current)" == "$branch" ]] &&
+        { [[ -z "$old" ]] || git -C "$src" merge-base --is-ancestor "$old" "$head" 2>/dev/null; } &&
+        python3 -IB "$STUDIO/installed_revision.py" "$src" "$head" 2>/dev/null; then
+        echo "$head"
+    else
+        echo "$old"
+    fi
+}
+
 cmd_version() {
-    local c; c="$(install_info COMMIT)"
+    local c; c="$(installed_revision)"
     printf 'COMMIT=%s\nSHORT=%s\nREPO=%s\nSRC=%s\nDATE=%s\n' "$c" "${c:0:7}" \
         "$(install_info REPO)" "$(install_info SRC)" "$(install_info DATE)"
 }
@@ -97,12 +112,18 @@ cmd_migrate() {
 }
 cmd_selfcheck() {
     local repo commit branch cmp
-    repo="$(install_info REPO)"; commit="$(install_info COMMIT)"; branch="$(install_info BRANCH)"
+    repo="$(install_info REPO)"; commit="$(installed_revision)"; branch="$(install_info BRANCH)"
     [[ -n "$repo" && -n "$commit" ]] || { echo '{}'; return 0; }
     cmp="$(gh_api "repos/$repo/compare/$commit...${branch:-main}" 2>/dev/null)" || { echo '{}'; return 0; }
-    # "ahead": GitHub has commits the installed version doesn't
-    jq -c --arg c "${commit:0:7}" 'if .status == "ahead" or .status == "diverged"
-        then {current:$c, new:"\(.commits | last | .sha[0:7]) (+\(.ahead_by))"} else {} end' <<<"$cmp" 2>/dev/null || echo '{}'
+    # GitHub truncates the file list at 300. Only skip complete, documentation-only diffs.
+    jq -ce --arg c "$commit" '
+        def docs: test("^(docs/|screenshots/|[^/]+[.]md$)");
+        if (.status == "ahead" or .status == "diverged") and (.ahead_by > 0)
+           and (.commits[-1].sha | type == "string" and length >= 7 and . != $c)
+           and ((.files | type == "array" and length > 0 and length < 300
+                 and all(.[]; (.filename | docs) and ((.previous_filename // .filename) | docs))) | not)
+        then {current:$c[0:7], new:"\(.commits[-1].sha[0:7]) (+\(.ahead_by))"} else {} end' <<<"$cmp" 2>/dev/null || echo '{}'
+
 }
 cmd_selfupdate() {
     local src repo branch tmp sha
@@ -116,11 +137,12 @@ cmd_selfupdate() {
     else
         # installed from a copy that isn't a git clone: fetch the branch tarball
         sha="$(gh_api "repos/$repo/commits/$branch" | jq -r '.sha // empty')"
-        tmp="$(mktemp -d)"
+        [[ "$sha" =~ ^[0-9a-f]{40}$ ]] || { err "Could not verify the GitHub revision"; return 4; }
+        tmp="$(mktemp -d)" || return 4
         log "→ downloading $repo@$branch"
-        curl -fsSL --max-time 60 "https://codeload.github.com/$repo/tar.gz/refs/heads/$branch" \
+        curl -fsSL --max-time 60 "https://codeload.github.com/$repo/tar.gz/$sha" \
             | tar xz -C "$tmp" --strip-components=1 || { err "download failed"; rm -rf "$tmp"; return 4; }
-        GAMING_DECK_COMMIT="$sha" GAMING_DECK_REPO="$repo" "$tmp/install.sh" --no-deps || { rm -rf "$tmp"; return 4; }
+        GAMING_DECK_BRANCH="$branch" GAMING_DECK_COMMIT="$sha" GAMING_DECK_REPO="$repo" "$tmp/install.sh" --no-deps || { rm -rf "$tmp"; return 4; }
         rm -rf "$tmp"
     fi
     history_add update deck "gaming-deck $(install_info COMMIT | cut -c1-7)" 0

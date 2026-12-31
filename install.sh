@@ -91,14 +91,9 @@ update-desktop-database "$HOME/.local/share/applications" >/dev/null 2>&1 || tru
 commit="${GAMING_DECK_COMMIT:-$(git -C "$SRC" rev-parse HEAD 2>/dev/null || true)}"
 gh_repo="${GAMING_DECK_REPO:-$(git -C "$SRC" remote get-url origin 2>/dev/null \
         | sed -nE 's#.*github\.com[:/]([^/]+/[^/]+)$#\1#p' | sed 's/\.git$//' || true)}"
-branch="$(git -C "$SRC" branch --show-current 2>/dev/null || true)"
+branch="${GAMING_DECK_BRANCH:-$(git -C "$SRC" branch --show-current 2>/dev/null || true)}"
 src="$SRC"; git -C "$SRC" rev-parse --git-dir >/dev/null 2>&1 || src=""
 mkdir -p "$HOME/.local/share/gaming-deck"
-printf 'SRC=%s\nREPO=%s\nBRANCH=%s\nCOMMIT=%s\nDATE=%s\n' \
-    "$src" "${gh_repo:-madkyp/gaming-deck}" "${branch:-main}" "$commit" "$(date -Is)" \
-    > "$HOME/.local/share/gaming-deck/install.env"
-echo "→ version   ${commit:0:7}"
-
 # the GUI goes last: a running deck reloads as soon as shell.qml changes
 echo "→ GUI       ~/.config/quickshell/gaming-deck/shell.qml"
 install -Dm644 "$SRC/quickshell/overlay.qml" "$HOME/.config/quickshell/gaming-deck-overlay/shell.qml"
@@ -107,6 +102,13 @@ for component in "$SRC"/quickshell/[A-Z]*.qml; do
     install -Dm644 "$component" "$HOME/.config/quickshell/gaming-deck/${component##*/}"
 done
 install -Dm644 "$SRC/quickshell/es.js" "$HOME/.config/quickshell/gaming-deck/es.js"
+info_tmp="$(mktemp "$HOME/.local/share/gaming-deck/install.env.XXXXXX")"
+printf 'SRC=%s\nREPO=%s\nBRANCH=%s\nCOMMIT=%s\nDATE=%s\n' \
+    "$src" "${gh_repo:-madkyp/gaming-deck}" "${branch:-main}" "$commit" "$(date -Is)" \
+    > "$info_tmp"
+mv -f "$info_tmp" "$HOME/.local/share/gaming-deck/install.env"
+echo "→ version   ${commit:0:7}"
+
 install -Dm644 "$SRC/quickshell/shell.qml" "$HOME/.config/quickshell/gaming-deck/shell.qml"
 
 # game data from Control Deck (where gaming lived before the split), once

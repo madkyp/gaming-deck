@@ -148,6 +148,13 @@ eq "newer version on GitHub is offered" "$(FAKE_COMPARE="$T/compare.json" "$CD" 
 printf '{"status":"identical","ahead_by":0,"commits":[]}' > "$T/compare.json"
 eq "nothing offered when up to date" "$(FAKE_COMPARE="$T/compare.json" "$CD" selfcheck)" '{}'
 
+printf '{"status":"ahead","ahead_by":1,"commits":[{"sha":"abc123456"}],"files":[{"filename":"screenshots/recent.png"},{"filename":"README.md"}]}' > "$T/compare.json"
+eq "screenshots and README alone are not updates" "$(FAKE_COMPARE="$T/compare.json" "$CD" selfcheck)" '{}'
+printf '{"status":"ahead","ahead_by":1,"commits":[{"sha":"abc123456"}],"files":[{"filename":"README.md"},{"filename":"quickshell/Chip.qml"}]}' > "$T/compare.json"
+eq "mixed changes still offer the code update" "$(FAKE_COMPARE="$T/compare.json" "$CD" selfcheck | jq -r .new)" "abc1234 (+1)"
+printf '{"status":"ahead","ahead_by":1,"commits":[{"sha":"%s"}]}' "$HEAD_SHA" > "$T/compare.json"
+eq "never offer the current commit" "$(FAKE_COMPARE="$T/compare.json" "$CD" selfcheck)" '{}'
+
 section "Gaming: Steam library"
 ST="$T/steam"; export GAMING_DECK_STEAM_ROOT="$ST" GAMING_DECK_STEAM_RUNNING=0
 mkdir -p "$ST/steamapps/compatdata/100" "$ST/steamapps/common/Proton - Experimental" \
