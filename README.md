@@ -48,9 +48,22 @@ The sidebar has nine sections, in English or Spanish (**ESP / ENG** at the botto
 
 ## 📸 Screenshots
 
-| LIBRARY | GAME PAGE |
+### FX Studio
+
+[![FX Studio with the effect library, split preview, parameter controls and ordered effect chain](screenshots/fx-studio.png)](screenshots/fx-studio.png)
+
+Drag the divider to compare a screenshot with a simulated preview of supported effects. For the actual in-game result, open **Compare** and select two ReShade captures.
+
+### Library and game profiles
+
+| Steam and Umbral | Recently played |
 |---|---|
-| ![LIBRARY — Steam and Umbral games with their covers and ProtonDB tier](screenshots/library.png) | ![GAME PAGE — banner, PLAY and the launch profile](screenshots/game.png) |
+| [![Library with search, favorites and cover size controls](screenshots/library.png)](screenshots/library.png) | [![Recent games with the sidebar collapsed](screenshots/recent.png)](screenshots/recent.png) |
+
+[![Hogwarts Legacy game page with session time, Crisol profile, FX Studio and launch settings](screenshots/game.png)](screenshots/game.png)
+
+<details>
+<summary>More screenshots · FX, performance and maintenance</summary>
 
 | FX | STATUS |
 |---|---|
@@ -63,6 +76,8 @@ The sidebar has nine sections, in English or Spanish (**ESP / ENG** at the botto
 | PREFIXES | MAINTENANCE |
 |---|---|
 | ![PREFIXES — Wine/Proton prefixes: backup, clone, delete](screenshots/prefixes.png) | ![MAINTENANCE — GE-Proton, clean-up, profile backup and self-update](screenshots/maintenance.png) |
+
+</details>
 
 ## 🏆 In-game panel
 
