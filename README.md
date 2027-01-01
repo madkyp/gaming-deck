@@ -64,15 +64,32 @@ Drag the divider to compare a screenshot with a simulated preview of supported e
 
 ### Game dashboard
 
-Open a game to see its active profile, FX chain, Crisol status and recent sessions. Use **Tools** to hide optional tabs or recover earlier launch settings. [Guía de la ficha en español](docs/ficha.md).
+The game page adapts to the window height. On taller displays, each tab shows details for the selected game and shortcuts to related tools. The cover strip puts favorites and recent games first. Use **Tools** to hide optional tabs or recover earlier launch settings. [Guía de la ficha en español](docs/ficha.md).
 
-[![Hogwarts Legacy overview](screenshots/game.png)](screenshots/game.png)
+[![Hogwarts Legacy overview with the launch profile, FX chain and library strip](screenshots/game.png)](screenshots/game.png)
 
-| Launch profiles | Play menu |
+<details>
+<summary>Explore all seven tabs, the Play menu and FX Studio</summary>
+
+| Launch profiles | FX Studio and ReShade |
 |---|---|
-| [![Game launch settings](screenshots/launch.png)](screenshots/launch.png) | [![One-time launch options](screenshots/play.png)](screenshots/play.png) |
-| **FX chain** | **FX Studio templates and command preview** |
-| [![ReShade techniques](screenshots/effects.png)](screenshots/effects.png) | [![FX Studio launch editor](screenshots/studio-launch.png)](screenshots/studio-launch.png) |
+| [![Launch profiles](screenshots/launch.png)](screenshots/launch.png) | [![FX Studio and ReShade](screenshots/effects.png)](screenshots/effects.png) |
+
+| Crisol deployment and backups | Proton and display tools |
+|---|---|
+| [![Crisol deployment and backups](screenshots/mods.png)](screenshots/mods.png) | [![Proton and display tools](screenshots/proton.png)](screenshots/proton.png) |
+
+| GPU temperatures across Umbral sessions | Screenshot gallery |
+|---|---|
+| [![GPU temperatures across Umbral sessions](screenshots/performance.png)](screenshots/performance.png) | [![Screenshot gallery](screenshots/gallery.png)](screenshots/gallery.png) |
+
+| Recovery and customization | One-time launch options |
+|---|---|
+| [![Recovery and customization](screenshots/tools.png)](screenshots/tools.png) | [![One-time launch options](screenshots/play.png)](screenshots/play.png) |
+
+[![FX Studio launch templates and command preview](screenshots/studio-launch.png)](screenshots/studio-launch.png)
+
+</details>
 
 Temporary profiles only override launch settings. Skipping ME3 leaves deployed mod files in place. Pausing FX skips Gaming Deck’s injection settings. External loaders can still run.
 

@@ -5,12 +5,14 @@ ColumnLayout {
     property var samples: gamePage.record.samples || []
     property var metrics: ["gpuTempMax", "cpuTempMax", "gpuLoadAvg", "gpuPowerMax", "vramMax", "ramMax", "cpuLoadAvg"]
     property int metric: 0
-    property var values: samples.slice(0, 20).reverse().filter((s) => {
+    id: chart
+    property var points: samples.slice(0, 20).reverse().filter((s) => {
         return typeof s[metrics[metric]] === "number";
-    }).map((s) => {
+    })
+    property var values: points.map((s) => {
         return s[metrics[metric]];
     })
-    property real peak: Math.max(1, values)
+    property real peak: values.reduce((high, value) => Math.max(high, value), 1)
 
     Layout.fillWidth: true
 
@@ -48,7 +50,8 @@ ColumnLayout {
 
     Rectangle {
         Layout.fillWidth: true
-        implicitHeight: 140
+        id: plot
+        implicitHeight: Math.max(140, Math.min(280, gamePage.height - 1000))
         radius: 12
         color: pal.card
         border.color: pal.border
@@ -70,6 +73,13 @@ ColumnLayout {
 
                 delegate: ColumnLayout {
                     required property real modelData
+                    required property int index
+                    readonly property var point: chart.points[index] || ({})
+                    HoverHandler { id: hover }
+                    Tip {
+                        visible: hover.hovered
+                        text: modelData + "  ·  " + hub.stamp(parent.point.start) + "  ·  " + win.durationText(parent.point.duration || 0)
+                    }
 
                     Layout.fillWidth: true
                     Layout.fillHeight: true
@@ -83,10 +93,11 @@ ColumnLayout {
                         color: pal.text
                         font.pixelSize: 11
                         text: modelData
+                        visible: chart.width / chart.values.length > implicitWidth + 10
                     }
 
                     Rectangle {
-                        Layout.preferredHeight: Math.max(2, modelData / peak * 67)
+                        Layout.preferredHeight: Math.max(2, modelData / chart.peak * (plot.height - 73))
                         Layout.fillWidth: true
                         radius: 4
 

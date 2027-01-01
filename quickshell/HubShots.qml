@@ -49,7 +49,7 @@ ColumnLayout {
     Image {
         visible: !!current
         Layout.fillWidth: true
-        Layout.preferredHeight: 280
+        Layout.preferredHeight: Math.max(220, Math.min(width * 0.56, gamePage.height - 950))
         source: hub.path(current)
         asynchronous: true
         sourceSize.width: 1200
@@ -99,6 +99,7 @@ ColumnLayout {
     }
 
     ListView {
+        visible: pics.length > 0
         Layout.fillWidth: true
         Layout.preferredHeight: 96
         clip: true

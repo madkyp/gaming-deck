@@ -42,7 +42,7 @@ Flickable {
         // banner: Steam's hero image (or the cover), the logo, PLAY
         Rectangle {
             id: heroBox
-            Layout.fillWidth: true; Layout.preferredHeight: Math.max(240,Math.min(315,gamePage.height * 0.39))
+            Layout.fillWidth: true; Layout.preferredHeight: Math.max(240,Math.min(410, gamePage.width * 0.42, gamePage.height * 0.32))
             radius: 14; clip: true; color: pal.card; border.color: pal.border; border.width: 1
             property var g: win.selGameObj || ({})
             Image {
@@ -146,7 +146,7 @@ Flickable {
         visible:hub.menuOpen;Layout.fillWidth:true;spacing:6
         Chip {label:hub.tr("Perfil activo","Active profile");onClicked:{hub.menuOpen=false;win.launchChecked("play")}}
         Chip {label:hub.tr("Sin FX","Skip FX");onClicked:gamePage.temporary("nofx")}
-        Chip {label:hub.tr("Sin mods ME3","Skip ME3");on:win.mods.layout==="me3" && win.mods.applied;tip:hub.tr("Los mods instalados en disco se gestionan en Crisol","Manage deployed files in Crisol");onClicked:gamePage.temporary("nome3")}
+        Chip {label:hub.tr("Sin mods ME3","Skip ME3");on:win.mods.layout==="me3" && !!win.mods.applied;tip:hub.tr("Los mods instalados en disco se gestionan en Crisol","Manage deployed files in Crisol");onClicked:gamePage.temporary("nome3")}
         Chip {label:hub.tr("Inicio mínimo","Minimal launch");tip:hub.tr("Omite Gaming Deck. Conserva los archivos del juego.","Skip Deck settings. Game files stay in place.");onClicked:gamePage.temporary("minimal")}
         Chip {label:hub.tr("Otro perfil…","Another profile…");onClicked:{hub.menuOpen=false;hub.tab=1}}
         Chip {label:hub.tr("Medir sesión","Record session");on:!!hub.dataSet.tools;onClicked:gamePage.temporary("benchmark")}
@@ -457,5 +457,6 @@ Flickable {
         }
         Pill {visible:gamePage.dirty;label:hub.tr("Sin guardar","Unsaved");tint:pal.amber}
     }
+    HubShelf { Layout.topMargin: 8 }
     }
 }

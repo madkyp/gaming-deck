@@ -80,6 +80,7 @@ ColumnLayout {
             text: hub.tr("Pulsa de nuevo para confirmar  ·  ","Press again to confirm  ·  ")+hub.confirm }
         Chip {label: "×"; onClicked: hub.confirm=""}
     }
+    HubContext { visible: hub.tab !== 0 && gamePage.height >= 930 }
     HubOverview { visible: hub.tab===0 }
     HubProfiles { visible: hub.tab===1 || hub.tab===2 }
     HubStats { visible: hub.tab===5 }
