@@ -125,12 +125,16 @@ cmd_steamcompat() {
         err "unknown compatibility tool: $tool"; return 2
     fi
     cp -f "$cfg" "$cfg.gaming-deck.bak"
+    local previous; previous="$(vdf_get "$cfg" "$COMPAT_MAPPING/$id" name)"
     if [[ "$tool" == default ]]; then
         vdf_del "$cfg" "$COMPAT_MAPPING/$id"
         log "✔ $id uses Steam's default Proton again."
     else
         vdf_set "$cfg" "$COMPAT_MAPPING/$id" "name=$tool" "config=" "priority=250" || { err "could not write config.vdf"; return 4; }
         log "✔ $id will run with $tool."
+    fi
+    if [[ "${previous:-default}" != "$tool" ]]; then
+        hub_cli "steam:$id" runner "${previous:-default}" >/dev/null 2>&1 || true
     fi
     history_add "proton $tool" steam "$id" 0
 }

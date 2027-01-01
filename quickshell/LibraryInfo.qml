@@ -40,6 +40,8 @@ Item {
                         var r = stats[s.key] || {last: 0, seconds: 0, count: 0}
                         r.last = Math.max(r.last, Number(s.start || 0))
                         r.seconds += Number(s.duration || 0)
+                        r.samples = (r.samples || []).concat([s])
+                        if (!r.count) {r.gpu=s.gpuTempMax; r.cpu=s.cpuTempMax}
                         r.count++
                         stats[s.key] = r
                     })

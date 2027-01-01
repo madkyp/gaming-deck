@@ -182,5 +182,11 @@ if __name__ == "__main__":
     app.setStyleSheet(STYLE)
     sys.excepthook = error
     win = Studio(sys.argv[1], sys.argv[2] if len(sys.argv) > 2 else sys.argv[1])
+    page = sys.argv[3] if len(sys.argv)>3 else "1"
+    if page=="6":
+        win.filter.setCurrentIndex(3)
+        page="0"
+    if page in ("0","1","2","3","4","5"):
+        win.tabs.setCurrentIndex(int(page))
     win.show()
     sys.exit(app.exec())

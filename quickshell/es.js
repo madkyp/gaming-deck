@@ -778,7 +778,6 @@ var ES = {
     "≥ 1048576: enough for any game": "≥ 1048576: suficiente para cualquier juego",
     "⏱ WHAT DOES IT COST?": "⏱ ¿CUÁNTO CUESTA?",
     "■ STOP": "■ DETENER",
-    "▶ PLAY": "▶ JUGAR",
     "◆ LAUNCHED THROUGH THE DECK": "◆ SE LANZA CON LA APP",
     "○ No shaders on this game": "○ Sin shaders en este juego",
     "● = stutter beyond the scale": "● = tirón fuera de escala",

@@ -119,6 +119,8 @@ main() {
         migrate)     cmd_migrate ;;
         games)       cmd_games ;;
         gstatus)     cmd_gstatus ;;
+        hub)         hub_cli "$@" ;;
+        once)        cmd_once "$@" ;;
         minimal) cmd_minimal "$1" ;;
         studio-finish) cmd_studio_finish "$1" ;;
         studio-running) { running_games | sed 's/^/steam:/'; umbral_running; } | cut -f1; return 0 ;;

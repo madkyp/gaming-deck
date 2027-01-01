@@ -5,6 +5,7 @@ cmd_minimal() {
     local key="$1" flag
     [[ "$key" =~ ^(steam:[0-9]+|umbral:[A-Za-z0-9._:-]+)$ ]] || return 2
     if [[ "$key" == steam:* ]] && ! game_wrapped "${key#steam:}"; then err "USE IN STEAM first"; return 3; fi
+    rm -f -- "$GAMING_DIR/once/$key"
     flag="$GAMING_DIR/minimal/${key//:/_}"
     mkdir -p "$GAMING_DIR/minimal" && date +%s > "$flag" || return 4
     cmd_gplay "$key" || { rm -f "$flag"; return 4; }
@@ -35,8 +36,9 @@ cmd_run() {
     # mods: a Steam game with an applied Crisol ME3 profile (FromSoftware games) starts through
     # Mod Engine 3. Steam's own part (launch wrapper and reaper) stays in front, so Steam still
     # tracks the game and Steam Input keeps working; only Proton + the .exe give way to ME3.
-    local me3=()
-    if [[ "$key" == steam:* ]] && have "$CRISOL"; then
+    local me3=() once baseline
+    once="$(take_once "$key")"
+    if [[ "$key" == steam:* && "$once" != *'"mode":"nome3"'* ]] && have "$CRISOL"; then
         # without Steam's runtime libraries: its old GLib breaks Crisol's GTK import (the game keeps them)
         local lcj; lcj="$(env -u LD_LIBRARY_PATH -u LD_PRELOAD timeout 10 "$CRISOL" --launch-command "$key" 2>/dev/null)" \
             && jq -e 'type == "array" and length > 1 and all(.[]; type == "string")' <<<"$lcj" >/dev/null 2>&1 \
@@ -56,7 +58,9 @@ cmd_run() {
     fi
 
     local p pre=() extra=() name val
-    p="$(profile_get "$key")"
+    baseline="$(profile_get "$key")"
+    p="$baseline"
+    if [[ -n "$once" ]]; then p="$(once_profile "$p" "$once")" || return 4; fi
     mkdir -p "$STATE_DIR/logs"
     local rlog="$STATE_DIR/logs/run.log"
     # it grows with every launch: past 256 KB only the last 2000 lines stay
@@ -148,9 +152,53 @@ cmd_run() {
     while kill -0 "$child" 2>/dev/null; do wait "$child"; rc=$?; done
     trap - TERM INT HUP
     session_end $$
+    if (( rc == 0 && $(date +%s) - t0 >= 60 )) && [[ -z "$once" && "$key" == steam:* && -z "$mhc" ]]; then
+        hub_cli "$key" success <<<"$baseline" >/dev/null 2>&1 || true
+    fi
     session_record_end "$key" "$rec" "$t0"
     printf '%s  %s  exit %s\n' "$(date '+%F %T')" "$key" "$rc" >> "$rlog"
     # 128+n = killed by a signal (Steam's STOP, Ctrl+C): not a crash
     if (( rc != 0 && rc < 128 )) && [[ "$key" == steam:* ]]; then game_crashed "$key" "$rc" "$t0"; fi
     return "$rc"
+}
+
+# A one-shot launch never rewrites profiles.json or redeploys a mod.
+hub_cli() { env -u LD_LIBRARY_PATH -u LD_PRELOAD python3 -B "$STUDIO/hub.py" "$@"; }
+
+cmd_once() {
+    local key="$1" mode="$2" payload='{}' dir="$GAMING_DIR/once" file tmp mods
+    [[ "$key" =~ ^(steam:[0-9]+|umbral:[A-Za-z0-9._:-]+)$ ]] || return 2
+    if [[ "$key" == steam:* ]] && ! game_wrapped "${key#steam:}"; then err "USE IN STEAM first"; return 4; fi
+    if [[ "$key" == umbral:* ]] && ! umbral_has_hook; then err "Umbral hook unavailable"; return 4; fi
+    case "$mode" in
+        nofx|benchmark) ;;
+        nome3)
+            mods="$(cmd_mods "$key")"
+            [[ "$key" == steam:* ]] && jq -e '.applied and .layout=="me3"' <<<"$mods" >/dev/null || {
+                err "Only ME3 can be skipped. Manage deployed files in Crisol."; return 4; } ;;
+        profile) payload="$(hub_cli "$key" once "$3")" || return 4 ;;
+        *) return 2 ;;
+    esac
+    mkdir -p "$dir" || return 4
+    file="$dir/$key"
+    tmp="$(mktemp "$dir/.request.XXXXXX")" || return 4
+    jq -nc --arg mode "$mode" --argjson p "$payload" '{at:now,mode:$mode,profile:$p}' >"$tmp" &&
+        mv -f "$tmp" "$file" || return 4
+    rm -f -- "$GAMING_DIR/minimal/${key//:/_}"
+    cmd_gplay "$key" || { rm -f -- "$file"; return 4; }
+}
+
+take_once() {
+    local file="$GAMING_DIR/once/$1" claimed
+    [[ -s "$file" ]] || return 0
+    claimed="$file.$BASHPID"
+    mv "$file" "$claimed" 2>/dev/null || return 0
+    jq -c 'select(now >= .at and now - .at < 180)' "$claimed" 2>/dev/null
+    rm -f -- "$claimed"
+}
+
+once_profile() {
+    jq -c --argjson once "$2" 'if $once.mode=="nofx" then .pauseFx=true
+        elif $once.mode=="benchmark" then .metrics=true | .mangohud=true
+        elif $once.mode=="profile" then . + $once.profile else . end' <<<"$1"
 }

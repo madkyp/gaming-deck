@@ -470,6 +470,7 @@ ShellRoot {
         function launchChecked(kind, force) {
             if (modsStale && !force) { modsAsk = kind; return; }
             modsAsk = "";
+            if (kind === "temporary") { details.runOnce(); return; }
             if (kind === "quick") { runGame(["gplay", selGame], win.t("LAUNCHING…")); return; }
             if (kind === "mods") runGame(["mplay", selGame], win.t("LAUNCHING…")); else playGame();
         }
@@ -508,15 +509,17 @@ ShellRoot {
             property string gameKey: ""
             onExited: (code, status) => {
                 if (gameKey !== win.selGame) return;
+                details.reloadHub(); jobs.modsProc.running=true; visual.refresh()
+                if (details.dirty) return
                 jobs.gprofProc.running = true;
                 if (win.gameView === "fx") jobs.fxStatProc.running = true;
                 if (code !== 0) win.gameStatus = "FX Studio · python / pyside6";
             }
         }
-        function studio() {
+        function studio(page) {
             if (studioProc.running || !fxGame) return;
             studioProc.gameKey = selGame;
-            studioProc.command = [scriptPath, "studio", selGame, selGameName];
+            studioProc.command = [scriptPath, "studio", selGame, selGameName, String(page === undefined ? 1 : page)];
             studioProc.running = true;
         }
 

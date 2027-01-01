@@ -141,15 +141,13 @@ class Gallery:
             return next(iter(self.pictures()), None)
 
     def pictures(self):
-        return sorted(
-            [
-                p
-                for p in self.shots.glob("*")
-                if p.suffix.lower() in (".png", ".jpg", ".jpeg", ".bmp")
-            ],
-            key=lambda p: p.stat().st_mtime,
-            reverse=True,
-        )
+        from hub import captures
+
+        return [
+            Path(p)
+            for p in captures(self.g.key, self.g.d, self.shots)
+            if Path(p).parent != self.g.d / "covers"
+        ]
 
     def show_card(self, i):
         self.cover.clear()

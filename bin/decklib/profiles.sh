@@ -16,7 +16,13 @@ profile_get() {
 profile_write() (   # profile_write <key> <json object to merge>; "null" deletes it
     mkdir -p "$GAMING_DIR"
     exec 9>"$PROFILES.lock" && flock -x 9 || return 1
-    local tmp; tmp="$(mktemp "$PROFILES.XXXXXX")" || return 1
+    local key="$1" tmp; tmp="$(mktemp "$PROFILES.XXXXXX")" || return 1
+    if [[ "$key" == steam:* || "$key" == umbral:* ]]; then
+        local previous; previous="$(profile_get "$key")"
+        if ! jq -e --argjson patch "$2" '($patch != null) and (. + $patch == .)' <<<"$previous" >/dev/null; then
+            hub_cli "$key" record <<<"$previous" >/dev/null 2>&1 || true
+        fi
+    fi
     profiles_json | jq --arg k "$1" --argjson p "$2" \
         'if $p == null then del(.[$k]) else .[$k] = ((.[$k] // {}) + $p) end' > "$tmp" \
         && mv "$tmp" "$PROFILES" || { rm -f "$tmp"; return 1; }

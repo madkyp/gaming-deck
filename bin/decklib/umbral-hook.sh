@@ -11,8 +11,13 @@ cmd_hook() {
     valid_game_key "$key" || { err "not a game key: $key"; return 2; }
     p="$(profile_get "$key")"
     if take_minimal "$key"; then echo '{"env":{},"overlay":false,"session":false}'; return 0; fi
-    local explicit
+    local explicit once
     explicit="$(profiles_json | jq -c --arg k "$key" '(.default // {}) + (.[$k] // {})')"
+    once="$(take_once "$key")"
+    if [[ -n "$once" ]]; then
+        p="$(once_profile "$p" "$once")" || return 4
+        explicit="$(once_profile "$explicit" "$once")" || return 4
+    fi
     if [[ "$p" == *'"pauseFx":true'* ]]; then p="$(jq -c '.fx=false' <<<"$p")"; fi
     if [[ -s "$BENCH_ARMED" ]]; then p="$(bench_overlay "$key" "$p" umbral)" || return 4; fi
     p="$(record_metrics "$key" "$p" umbral)"

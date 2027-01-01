@@ -100,7 +100,7 @@ Item {
         stdout: StdioCollector {
             onStreamFinished: {
                 try { win.gp = JSON.parse(text); } catch (e) { win.gp = {}; }
-                details.envText = win.envString(win.gp.env); details.prefixText = win.gp.prefix || ""; details.argsText = win.gp.args || "";
+                details.envText = win.envString(win.gp.env); details.prefixText = win.gp.prefix || ""; details.argsText = win.gp.args || ""; details.launchBaseline = details.signature();
             }
         }
     }
@@ -137,7 +137,9 @@ Item {
             if ((win.gameArgs[0] === "uset" || win.gameArgs[0] === "gaudit") && win.selGameSource === "umbral") uoptsProc.running = true;
             if (win.gameArgs[0] === "fx" || (win.gameArgs[0] === "steamwrap" && win.gameView === "fx")) fxStatProc.running = true;
             if (win.gameArgs[0] === "fx" && win.fxScope === "library") { fxScanProc.cached = false; fxScanProc.running = true; }
-            if (win.selGame) gprofProc.running = true;
+            if (win.selGame && (!details.dirty || c === 0 && (["gprofile","steamapply"].includes(win.gameArgs[0]) || (win.gameArgs[0] === "hub" && ["apply","restore"].includes(win.gameArgs[2]))))) gprofProc.running = true;
+            if (win.selGame) details.reloadHub()
+            if (win.gameArgs[0]==="hub" && win.gameArgs[2]==="apply") modsProc.running=true
             if (["clean", "proton", "gaming-import", "export"].indexOf(win.gameArgs[0]) >= 0) { protonProc.running = true; gcleanProc.running = true; }
             if (["mtoggle", "mchecked", "gplay", "mplay"].indexOf(win.gameArgs[0]) >= 0 && win.selGame) modsProc.running = true;
             if (["mtoggle","gprofile","fx","mapply"].includes(win.gameArgs[0])) visual.refresh();

@@ -6,6 +6,7 @@ import os
 import sys
 import tempfile
 import unittest
+import time
 from pathlib import Path
 from unittest.mock import patch
 
@@ -266,6 +267,26 @@ class Tests(unittest.TestCase):
         self.assertEqual(
             simulate(pix, "")[0].toImage().pixelColor(20, 20), before.pixelColor(20, 20)
         )
+
+    def test_hub_once(self):
+        for key in ("umbral:new", "steam:85552"):
+            run("gprofile", "set", key, "args=-windowed", "gamemode=false")
+            run("hub", key, "capture", "Test")
+            ident = json.loads(run("hub", key, "info"))["saved"][0]["id"]
+            run("hub", key, "duplicate", ident, "Copy")
+            run("hub", key, "rename", ident, "Original")
+            run("gprofile", "set", key, "args=-fullscreen")
+            profile = json.loads(run("hub", key, "once", ident))
+            file = G / "once" / key
+            for age, expected in [(0, "-windowed"), (181, "-fullscreen")]:
+                write(file, dict(at=time.time()-age, mode="profile", profile=profile))
+                if key.startswith("steam:"):
+                    result = run("run", "--profile", key, "--", "/bin/echo", "base")
+                else:
+                    result = json.loads(run("hook", key))["launch"]["args"]
+                self.assertIn(expected, result)
+                self.assertFalse(file.exists())
+                self.assertEqual(json.loads(run("gprofile", "get", key))["args"], "-fullscreen")
 
     def test_template_and_slider(self):
         g = activate("umbral:editor")

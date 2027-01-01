@@ -9,10 +9,27 @@ Flickable {
     property alias prefixText: gPrefix.text
     property alias argsText: gArgs.text
     id: gamePage
+    property alias section: hub.tab
+    property alias playMenu: hub.menuOpen
+    property string launchBaseline: ""
+    property bool dirty: launchBaseline!=="" && launchBaseline!==signature()
+    property string nextMode:""
+    property string nextProfile:""
+    function signature() {return JSON.stringify([key,win.gp,gEnv.text,gPrefix.text,gArgs.text])}
+    function reloadHub() {hub.refresh()}
+    function temporary(mode,id) {
+        hub.menuOpen=false
+        nextMode=mode;nextProfile=id || ""
+        win.launchChecked("temporary")
+    }
+    function runOnce() {
+        if (nextMode==="minimal") win.runGame(["minimal",key],win.t("LAUNCHING…"))
+        else win.runGame(["once",key,nextMode,nextProfile],win.t("LAUNCHING…"))
+    }
     property bool advanced: false
     property var record: visual.records[win.selGame] || ({})
     property string key: win.selGame
-    onKeyChanged: { advanced = false; contentY = 0 }
+    onKeyChanged: { launchBaseline=""; advanced = false; contentY = 0 }
     Layout.fillWidth: true; Layout.fillHeight: true
     visible: win.gameView === "game" && win.selGame !== ""
     clip: true; contentWidth: width; contentHeight: gameCol.implicitHeight + 8
@@ -30,9 +47,9 @@ Flickable {
             property var g: win.selGameObj || ({})
             Image {
                 anchors.fill: parent; anchors.margins: 1
-                source: heroBox.g.hero ? "file://" + heroBox.g.hero : (heroBox.g.cover ? "file://" + heroBox.g.cover : "")
+                source: hub.prefs.hero ? hub.path(hub.prefs.hero) : heroBox.g.hero ? "file://" + heroBox.g.hero : (heroBox.g.cover ? "file://" + heroBox.g.cover : "")
                 fillMode: Image.PreserveAspectCrop; asynchronous: true; sourceSize.width: 1400
-                opacity: heroBox.g.hero ? 1.0 : 0.35
+                opacity: hub.prefs.hero || heroBox.g.hero ? 1.0 : 0.35
             }
             Rectangle {
                 anchors.fill: parent; radius: 14
@@ -69,15 +86,15 @@ Flickable {
                 anchors.left: parent.left; anchors.bottom: parent.bottom; anchors.margins: 22
                 width: parent.width * 0.6; spacing: 10
                 Image {
-                    visible: !!heroBox.g.logo
-                    source: heroBox.g.logo ? "file://" + heroBox.g.logo : ""
+                    visible: !!hub.prefs.logo || !!heroBox.g.logo
+                    source: hub.prefs.logo ? hub.path(hub.prefs.logo) : heroBox.g.logo ? "file://" + heroBox.g.logo : ""
                     fillMode: Image.PreserveAspectFit; asynchronous: true
                     Layout.preferredWidth: 340; Layout.preferredHeight: 96
                     horizontalAlignment: Image.AlignLeft; verticalAlignment: Image.AlignBottom
                     sourceSize.width: 680
                 }
                 Text {
-                    visible: !heroBox.g.logo
+                    visible: !hub.prefs.logo && !heroBox.g.logo
                     Layout.fillWidth: true; wrapMode: Text.WordWrap
                     text: win.selGameName; color: pal.text; font.pixelSize: 28; font.bold: true
                 }
@@ -94,7 +111,7 @@ Flickable {
             }
             Rectangle {
                 anchors.right: parent.right; anchors.bottom: parent.bottom; anchors.margins: 22
-                width: playTxt.implicitWidth + 60; height: 50; radius: 25
+                width: playTxt.implicitWidth + 96; height: 50; radius: 25
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Button
                 Accessible.name: playTxt.text
@@ -108,7 +125,7 @@ Flickable {
                     GradientStop { position: 1.0; color: pal.violet }
                 }
                 Text {
-                    id: playTxt; anchors.centerIn: parent
+                    id: playTxt; anchors.centerIn: parent; anchors.horizontalCenterOffset: -16
                     text: win.selUpdate ? "\uf021  " + win.t("UPDATE IN STEAM") : "▶  " + win.t("PLAY"); color: pal.bg
                     font.family: win.mono; font.pixelSize: 13; font.bold: true; font.letterSpacing: 3
                 }
@@ -116,10 +133,24 @@ Flickable {
                     id: playMouse; hoverEnabled: true; anchors.fill: parent; cursorShape: Qt.PointingHandCursor; enabled: !win.gameBusy && !jobs.gprofProc.running && !jobs.modsProc.running
                     onClicked: if (win.selUpdate) win.openSteamPage(); else win.launchChecked("play")
                 }
+                Text {
+                    anchors.right:parent.right;anchors.rightMargin:15;anchors.verticalCenter:parent.verticalCenter
+                    text:hub.menuOpen?"▴":"▾";font.pixelSize:20;color:pal.bg
+                    MouseArea {anchors.centerIn:parent;width:40;height:44;cursorShape:Qt.PointingHandCursor
+                        enabled:playMouse.enabled && !win.selUpdate
+                        onClicked:hub.menuOpen=!hub.menuOpen}
+                }
             }
         }
-
-
+    Flow {
+        visible:hub.menuOpen;Layout.fillWidth:true;spacing:6
+        Chip {label:hub.tr("Perfil activo","Active profile");onClicked:{hub.menuOpen=false;win.launchChecked("play")}}
+        Chip {label:hub.tr("Sin FX","Skip FX");onClicked:gamePage.temporary("nofx")}
+        Chip {label:hub.tr("Sin mods ME3","Skip ME3");on:win.mods.layout==="me3" && win.mods.applied;tip:hub.tr("Los mods instalados en disco se gestionan en Crisol","Manage deployed files in Crisol");onClicked:gamePage.temporary("nome3")}
+        Chip {label:hub.tr("Inicio mínimo","Minimal launch");tip:hub.tr("Omite Gaming Deck. Conserva los archivos del juego.","Skip Deck settings. Game files stay in place.");onClicked:gamePage.temporary("minimal")}
+        Chip {label:hub.tr("Otro perfil…","Another profile…");onClicked:{hub.menuOpen=false;hub.tab=1}}
+        Chip {label:hub.tr("Medir sesión","Record session");on:!!hub.dataSet.tools;onClicked:gamePage.temporary("benchmark")}
+    }
     RowLayout {
         Layout.fillWidth: true
         Chip { label: visual.favorite(win.selGame) ? "★" : "☆"; active: visual.favorite(win.selGame); tint: pal.amber; onClicked: visual.toggle(win.selGame) }
@@ -186,8 +217,10 @@ Flickable {
         }
     }
 
+    GameHub {id:hub}
     // header: game + ProtonDB verdict
     RowLayout {
+        visible:hub.tab===0
         Layout.fillWidth: true; spacing: 9
         Rectangle { width: 7; height: 7; color: pal.accent; Layout.alignment: Qt.AlignVCenter }
         Text {
@@ -217,13 +250,13 @@ Flickable {
     }
 
     // Umbral games: their options live in Umbral (edited here with Umbral 0.12+)
-    UmbralOptions {}
+    UmbralOptions {visible:!hub.steam && (hub.tab===1 || hub.tab===4)}
 
     // mods (Crisol): how many, the profile, updates and the mod loader; open it or play with mods
-    CrisolMods {}
+    CrisolMods {visible:hub.tab===3 && win.mods.layout!==undefined}
 
     Rectangle {
-        Layout.fillWidth: true; implicitHeight: 58; visible: win.fxGame
+        Layout.fillWidth: true; implicitHeight: 58; visible: hub.tab===2 && win.fxGame
         radius: 12; color: pal.card; border.color: pal.border
         RowLayout {
         anchors.fill: parent; anchors.margins: 12
@@ -237,7 +270,7 @@ Flickable {
     // launch settings (Steam)
     Rectangle {
         Layout.fillWidth: true
-        visible: win.selGameSource === "steam"
+        visible: hub.tab===1 && hub.steam
         implicitHeight: launchGrid.implicitHeight + 20
         radius: 8; color: pal.card; border.color: pal.border; border.width: 1
         GridLayout {
@@ -299,7 +332,7 @@ Flickable {
         }
     }
     Rectangle {
-        Layout.fillWidth: true; visible: win.selGameSource === "steam"
+        Layout.fillWidth: true; visible: hub.tab===4 && hub.steam
         implicitHeight: protonGrid.implicitHeight + 24
         radius: 12; color: pal.card; border.color: pal.border
         GridLayout {
@@ -385,7 +418,7 @@ Flickable {
     }
 
     // suggestions from players with hardware like this PC (Steam)
-    LaunchSuggestions {}
+    LaunchSuggestions {visible:hub.tab===1 && hub.steam}
 
     // status + actions
     RowLayout {
@@ -404,7 +437,7 @@ Flickable {
         }
         MiniBtn {
             width: Math.max(70, implicitWidth); height: 32; primary: false; label: win.t("RESET")
-            visible: win.selGameSource === "steam" && win.gp.custom === true
+            visible: hub.tab===1 && hub.steam && win.gp.custom === true
             on: !win.gameBusy
             onClicked: win.runGame(["gprofile", "reset", win.selGame], win.t("RESETTING…"))
         }
@@ -422,11 +455,7 @@ Flickable {
             on: !win.gameBusy
             onClicked: win.saveGameProfile()
         }
-        MiniBtn {
-            width: Math.max(76, implicitWidth); height: 32; label: win.t("▶ PLAY"); tint: pal.ok
-            on: !win.gameBusy && !win.selUpdate
-            onClicked: win.launchChecked("play")
-        }
+        Pill {visible:gamePage.dirty;label:hub.tr("Sin guardar","Unsaved");tint:pal.amber}
     }
     }
 }

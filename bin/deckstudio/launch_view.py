@@ -85,6 +85,21 @@ class LaunchSettings:
             )
         )
         runner_row.setVisible(self.g.key.startswith("umbral:"))
+        self.kits = combo(
+            [
+                "Original",
+                "Rendimiento",
+                "Calidad gráfica",
+                "Cinemático",
+                "Benchmark",
+                "Personalizado",
+            ]
+        )
+        self.display_btn = btn("Gamescope…", self.display_dialog)
+        self.display_btn.setEnabled(bool(shutil.which("gamescope")))
+        self.display_btn.setToolTip(
+            "Requiere Gamescope. HDR y VRR dependen de la pantalla y del compositor."
+        )
         self.command = W.QPlainTextEdit()
         self.command.setReadOnly(True)
         self.command.setMinimumHeight(75)
@@ -108,6 +123,13 @@ class LaunchSettings:
             scroll(
                 panel(
                     col(
+                        row(
+                            self.kits,
+                            btn("Preparar", self.prepare),
+                            btn("Copiar de otro juego…", self.copy_game),
+                            self.display_btn,
+                            None,
+                        ),
                         row(left, right),
                         runner_row,
                         row(
@@ -131,6 +153,76 @@ class LaunchSettings:
             ),
             "Lanzamiento",
         )
+
+    def prepare(self):
+        i = self.kits.currentIndex()
+        if i == 5:
+            return
+        p = dict(gamemode=i != 0, pauseFx=i in (0, 1), metrics=i == 4, mangohud=i == 4)
+        if i == 3:
+            p["env"] = {"DXVK_FRAME_RATE": "30"}
+        self.set_launch(p)
+        self.status.setText(
+            "Plantilla local · No modifica el preset ni los mods. Guarda una copia para conservarla."
+        )
+
+    def copy_game(self):
+        games = [g for g in json.loads(run("games")) if g["key"] != self.g.key]
+        names = [g["name"] + " · " + g["key"] for g in games]
+        if not names:
+            return
+        choice, ok = W.QInputDialog.getItem(
+            self, "Copiar lanzamiento", "Juego", names, 0, False
+        )
+        if ok:
+            p = json.loads(run("gprofile", "get", games[names.index(choice)]["key"]))
+            self.set_launch(p)
+            self.status.setText("Copia local · Comprueba las rutas antes de aplicar.")
+
+    def display_dialog(self):
+        dialog = W.QDialog(self)
+        dialog.setWindowTitle("Gamescope")
+        width, height, fps = [W.QSpinBox() for _ in range(3)]
+        for field, limit in [(width, 16384), (height, 16384), (fps, 1000)]:
+            field.setRange(0, limit)
+            field.setSpecialValueText("Auto")
+        hdr = W.QCheckBox("HDR")
+        vrr = W.QCheckBox("VRR")
+        scale = combo(["Auto", "FSR", "NIS"])
+        box = W.QDialogButtonBox(W.QDialogButtonBox.Ok | W.QDialogButtonBox.Cancel)
+        box.accepted.connect(dialog.accept)
+        box.rejected.connect(dialog.reject)
+        dialog.setLayout(
+            col(
+                label("Resolución interna y límite de FPS"),
+                row(width, height, fps),
+                row(hdr, vrr, scale),
+                label(
+                    "Comprueba el soporte de tu pantalla y evita otro Gamescope en Umbral.",
+                    "small",
+                ),
+                box,
+            )
+        )
+        if not dialog.exec():
+            return
+        if bool(width.value()) != bool(height.value()):
+            raise ValueError("Indica ancho y alto.")
+        args = ["gamescope", "-f"]
+        if width.value():
+            args += ["-w", str(width.value()), "-h", str(height.value())]
+        if fps.value():
+            args += ["-r", str(fps.value())]
+        if hdr.isChecked():
+            args += ["--hdr-enabled"]
+        if vrr.isChecked():
+            args += ["--adaptive-sync"]
+        if scale.currentIndex():
+            args += ["-F", scale.currentText().lower()]
+        if self.prefix.text() and not ask("Gamescope", "¿Sustituir el prefijo actual?"):
+            return
+        self.prefix.setText(" ".join(args + ["--"]))
+        self.validate()
 
     def change_runner(self):
         value = self.runner.text().strip()
@@ -225,6 +317,19 @@ class LaunchSettings:
             shlex.split(p[k])
         if p["prefix"] and not shutil.which(shlex.split(p["prefix"])[0]):
             raise ValueError("No se encuentra el programa del prefijo.")
+        args = shlex.split(p["args"])
+        switches = [x.partition("=")[0].lower() for x in args if x.startswith("-")]
+        if len(set(switches)) != len(switches):
+            raise ValueError("Hay parámetros repetidos.")
+        if "-windowed" in switches and "-fullscreen" in switches:
+            raise ValueError("Ventana y pantalla completa son incompatibles.")
+        if p["mangohud"] and "mangohud" in shlex.split(p["prefix"]):
+            raise ValueError("MangoHud duplicado.")
+        if (
+            env.get("PROTON_USE_WINED3D") == "1"
+            and env.get("PROTON_USE_OPTISCALER") == "1"
+        ):
+            raise ValueError("Comprueba WineD3D y OptiScaler.")
         return p
 
     def preview(self, p):

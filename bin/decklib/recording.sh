@@ -29,7 +29,11 @@ session_sample() {
             vram="$(cat "$dev/mem_info_vram_used" 2>/dev/null)"; [[ -n "$vram" ]] && vram=$(( vram / 1048576 )) ;;
     esac
     gpu="${gpu// /}"; load="${load// /}"; pw="${pw// /}"; vram="${vram// /}"
-    printf '%s %s %s %s %s %s %s\n' "$(date +%s)" "${cpu:--}" "${gpu:--}" "${load:--}" "${pw:--}" "${vram:--}" "${ram:--}"
+    local ticks="- -"
+    if [[ -r "$PROCFS/stat" ]]; then
+        ticks="$(awk 'NR==1 && $1=="cpu" {print $2+$3+$4+$5+$6+$7+$8+$9, $5+$6; exit}' "$PROCFS/stat")"
+    fi
+    printf '%s %s %s %s %s %s %s %s\n'  "$(date +%s)" "${cpu:--}" "${gpu:--}" "${load:--}" "${pw:--}" "${vram:--}" "${ram:--}" "$ticks"
 }
 
 # start recording next to <pid>; prints the recording file
@@ -58,11 +62,15 @@ session_record_end() {   # key file started-epoch [name]
     sum="$(awk '
         function upd(i, v) { if (v == "-" || v == "") return; v += 0; s[i] += v; c[i]++; if (!(i in mx) || v > mx[i]) mx[i] = v }
         { upd(2, $2); upd(3, $3); upd(4, $4); upd(5, $5); upd(6, $6); upd(7, $7)
+          if (NF>=9 && $8!="-" && $9!="-") {
+              if (total && $8>total && $9>=idle && $9-idle<=$8-total) upd(8,100*(1-($9-idle)/($8-total)))
+              total=$8; idle=$9
+          }
           if (NR % 6 == 1) g = g (g == "" ? "" : ",") ($3 == "-" ? "null" : $3) }
         END {
-          split("cpuTemp gpuTemp gpuLoad gpuPower vram ram", nm, " ")
+          split("cpuTemp gpuTemp gpuLoad gpuPower vram ram cpuLoad", nm, " ")
           printf "{\"samples\":%d", NR
-          for (i = 2; i <= 7; i++)
+          for (i = 2; i <= 8; i++)
               printf ",\"%sMax\":%s,\"%sAvg\":%s", nm[i-1], (c[i] ? mx[i] : "null"), nm[i-1], (c[i] ? sprintf("%.1f", s[i] / c[i]) : "null")
           printf ",\"gpuTempLine\":[%s]}\n", g
         }' "$f" | jq -c --arg k "$key" --arg n "${name:-$key}" --argjson t0 "$t0" --argjson d "$dur" '. + {key:$k, name:$n, start:$t0, duration:$d}')"

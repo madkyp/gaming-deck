@@ -21,6 +21,7 @@ games) echo '[{"source":"steam","key":"steam:42","id":"42","name":"Example","wra
 sessions) echo '[{"key":"steam:42","duration":1800,"start":100}]' ;;
 library-badges) echo '{"steam:42":{"fx":true,"mods":1,"applied":true}}' ;;
 gplay) echo "$2" >> "$HOME/played" ;;
+hub) echo '{"stats":[],"saved":[{"name":"Normal","id":"1","launch":true,"fx":true}],"shots":[],"prefs":{},"history":[]}' ;;
 mods) echo '{"profile":"Normal","profiles":["Normal","Modded"],"mods":1,"enabled":1,"applied":true}' ;;
 mlist) echo '[{"name":"Sample","version":"1","enabled":true}]' ;;
 gprofile) echo '{"args":"-windowed","env":{"FOO":"a"},"prefix":"","gamemode":true}' ;;
@@ -40,6 +41,7 @@ esac
             """id: win
         Timer {
             property int step: 0
+            property int viewStep: 0
             interval: 180; repeat: true; running: true
             onTriggered: {
                 if (win.games.length < 2) return
@@ -64,6 +66,8 @@ esac
                 var part = step % 12
                 if (part === 0) { win.selectGame(win.games[Math.floor(step/12)]); win.gameView = "game" }
                 else if (part === 1) {
+                    if (viewStep < 8) { details.section=viewStep++; return }
+                    viewStep=0
                     if (details.argsText !== "-windowed" || !win.mods.applied) { console.error("profile not loaded"); Qt.quit(); return }
                     win.studio()
                 } else if (part < 11) win.gameView = win.sections[part-2][0]

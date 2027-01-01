@@ -62,7 +62,19 @@ Drag the divider to compare a screenshot with a simulated preview of supported e
 |---|---|
 | [![Library with search, favorites and cover size controls](screenshots/library.png)](screenshots/library.png) | [![Recent games with the sidebar collapsed](screenshots/recent.png)](screenshots/recent.png) |
 
-[![Hogwarts Legacy game page with session time, Crisol profile, FX Studio and launch settings](screenshots/game.png)](screenshots/game.png)
+### Game dashboard
+
+Open a game to see its active profile, FX chain, Crisol status and recent sessions. Use **Tools** to hide optional tabs or recover earlier launch settings. [Guía de la ficha en español](docs/ficha.md).
+
+[![Hogwarts Legacy overview](screenshots/game.png)](screenshots/game.png)
+
+| Launch profiles | Play menu |
+|---|---|
+| [![Game launch settings](screenshots/launch.png)](screenshots/launch.png) | [![One-time launch options](screenshots/play.png)](screenshots/play.png) |
+| **FX chain** | **FX Studio templates and command preview** |
+| [![ReShade techniques](screenshots/effects.png)](screenshots/effects.png) | [![FX Studio launch editor](screenshots/studio-launch.png)](screenshots/studio-launch.png) |
+
+Temporary profiles only override launch settings. Skipping ME3 leaves deployed mod files in place. Pausing FX skips Gaming Deck’s injection settings. External loaders can still run.
 
 <details>
 <summary>More screenshots · FX, performance and maintenance</summary>
