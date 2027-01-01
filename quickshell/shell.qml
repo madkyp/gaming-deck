@@ -464,6 +464,7 @@ ShellRoot {
         property var gamesToUpdate: games.filter(function (g) { return !!g.update; })
         // Steam updated a game after its mods were applied: PLAY asks first (a mod made for the old
         // version can crash it or break the save)
+        readonly property bool deploymentWithoutList: mods.applied === true && mods.mods === 0
         property bool modsStale: mods.game_updated === true && mods.applied === true
                                  && ((mods.enabled !== undefined && mods.enabled !== null ? mods.enabled : mods.mods || 0) > 0)
         property string modsAsk: ""    // "play" | "mods": the PLAY waiting for an answer

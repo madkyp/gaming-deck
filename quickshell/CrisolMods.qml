@@ -19,7 +19,7 @@ Rectangle {
             Layout.fillWidth: true
             Text { text: "CRISOL"; color: pal.violet; font.bold: true; font.family: win.mono; font.pixelSize: 12; font.letterSpacing: 2 }
             Pill { label: win.mods.profile || "—"; tint: pal.sky }
-            Pill { visible: !!win.mods.mods; label: win.mods.applied ? (win.lang === "es" ? "APLICADO" : "APPLIED") : win.t("not applied"); tint: win.mods.applied ? pal.ok : pal.amber }
+            Pill { visible: !!win.mods.mods || win.deploymentWithoutList; label: win.mods.applied ? (win.lang === "es" ? "APLICADO" : "APPLIED") : win.t("not applied"); tint: win.mods.applied ? pal.ok : pal.amber }
             Item { Layout.fillWidth: true }
             Pill { visible: !!win.mods.saves; label: ((win.mods.saves || {}).copies || 0) + (win.lang === "es" ? " COPIAS" : " BACKUPS"); tint: pal.dim }
             Chip {
@@ -37,7 +37,10 @@ Rectangle {
                 Layout.fillWidth: true; wrapMode: Text.WordWrap
                 color: pal.text; font.family: win.mono; font.pixelSize: 11
                 // older Crisol (< 0.2) lists only mods/applied: show what there is
-                text: !win.mods.mods ? win.t("No mods yet (Crisol)")
+                text: win.deploymentWithoutList
+                      ? (win.lang === "es" ? "Crisol indica un despliegue aplicado sin mods en la lista. Revisa los archivos en Crisol."
+                                          : "Crisol reports an applied deployment with no listed mods. Check the files in Crisol.")
+                      : !win.mods.mods ? win.t("No mods yet (Crisol)")
                       : (win.mods.enabled !== undefined && win.mods.enabled !== null ? win.mods.enabled + "/" : "")
                         + win.mods.mods + win.t(" mods on")
                         + (win.mods.profile ? "  ·  " + win.mods.profile : "")

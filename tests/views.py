@@ -22,7 +22,11 @@ sessions) echo '[{"key":"steam:42","duration":1800,"start":100}]' ;;
 library-badges) echo '{"steam:42":{"fx":true,"mods":1,"applied":true}}' ;;
 gplay) echo "$2" >> "$HOME/played" ;;
 hub) echo '{"stats":[],"saved":[{"name":"Normal","id":"1","launch":true,"fx":true}],"shots":[],"prefs":{},"history":[]}' ;;
-mods) echo '{"profile":"Normal","profiles":["Normal","Modded"],"mods":1,"enabled":1,"applied":true}' ;;
+mods) if [ "$2" = steam:42 ]; then
+        echo '{"layout":"unreal","profile":"Normal","mods":0,"enabled":0,"applied":true}'
+      else
+        echo '{"layout":"loose","profile":"Normal","profiles":["Normal","Modded"],"mods":2,"enabled":2,"applied":true}'
+      fi ;;
 mlist) echo '[{"name":"Sample","version":"1","enabled":true}]' ;;
 gprofile) echo '{"args":"-windowed","env":{"FOO":"a"},"prefix":"","gamemode":true}' ;;
 bench) echo '{"A":{"label":"Left"},"B":{"label":"Right"},"results":{"A":null,"B":null}}' ;;
@@ -68,6 +72,7 @@ esac
                 else if (part === 1) {
                     if (viewStep < 8) { details.section=viewStep++; return }
                     viewStep=0
+                    if (win.deploymentWithoutList !== (win.selGame === "steam:42")) {console.error("deployment mismatch"); Qt.quit();return}
                     if (details.argsText !== "-windowed" || !win.mods.applied) { console.error("profile not loaded"); Qt.quit(); return }
                     win.studio()
                 } else if (part < 11) win.gameView = win.sections[part-2][0]
